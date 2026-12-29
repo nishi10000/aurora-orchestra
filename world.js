@@ -43,7 +43,7 @@ function worldPass(g,program,lite){
    return step(threshold,k)*(.23+.77*hash(cell+5.))*(exp(-d*d*1.6)+.13*exp(-d*.8));
  }
  void main(){
-   vec2 screen=vec2((v.x-.5)*a.x,v.y-.36);
+   vec2 screen=vec2((v.x-.5)*a.x,v.y*1.22-.36);
    float lon=atan(screen.x)+a.y;
    vec2 p=vec2(lon,atan(screen.y,length(vec2(1.,screen.x))));
    float h=max(0.,p.y);
@@ -70,6 +70,7 @@ function worldPass(g,program,lite){
    vec2 p=mat2(cos(a.y),-sin(a.y),sin(a.y),cos(a.y))*position.xz;
    float z=-p.y;
    gl_Position=vec4(p.x*2./a.x,position.y*2.-.28*z,z*.99-.35,z);
+   gl_Position.y=(gl_Position.y+gl_Position.w)/1.22-gl_Position.w;
  }`,noise+`
  in vec3 P,N;out vec4 color;
  void main(){
@@ -109,6 +110,7 @@ function worldPass(g,program,lite){
    float x=radius*sin(theta-a.y)+corner.x*.195*height,z=radius*cos(theta-a.y);
    float y=mix(-.012,base+height,corner.y);
    gl_Position=vec4(x*2./a.x,2.*y-.28*z,z*.99-.35,z);
+   gl_Position.y=(gl_Position.y+gl_Position.w)/1.22-gl_Position.w;
  }`,noise+`
  in vec2 local;flat in float seed;flat in float bank;out vec4 color;
  void main(){
@@ -142,6 +144,7 @@ function worldPass(g,program,lite){
    vec2 uv=vec2(.5+(slope+corner.x*rad)/a.x,base-vertical*h);
    st=vec2(corner.x,vertical);
    gl_Position=vec4(uv.x*2.-1.,1.-2.*uv.y,cos(ang)<0.?2.:0.,1.);
+   gl_Position.y=(gl_Position.y+gl_Position.w)/1.22-gl_Position.w;
  }`,noise+`
  in vec2 st;flat in float key;out vec4 color;
  void main(){
@@ -165,7 +168,9 @@ function worldPass(g,program,lite){
  const fb=g.createFramebuffer(),depth=g.createRenderbuffer()
  let w=0,h=0,yaw
  return function render(texture,W,H,angle){
-   if(w===W && h===H && yaw===angle)return
+   if(w===W && h===Math.ceil(H*1.22) && yaw===angle)return
+   const aspect=W/H
+   H=Math.ceil(H*1.22);g.viewport(0,0,W,H)
    g.bindFramebuffer(g.FRAMEBUFFER,fb)
    if(w!==W||h!==H){
      w=W;h=H
@@ -177,7 +182,7 @@ function worldPass(g,program,lite){
      g.framebufferRenderbuffer(g.FRAMEBUFFER,g.DEPTH_ATTACHMENT,g.RENDERBUFFER,depth)
    }
    yaw=angle
-   function setup(p){g.useProgram(p);g.uniform4f(g.getUniformLocation(p,'a'),W/H,yaw,0,0)}
+   function setup(p){g.useProgram(p);g.uniform4f(g.getUniformLocation(p,'a'),aspect,yaw,0,0)}
    g.disable(g.BLEND);g.clear(g.DEPTH_BUFFER_BIT)
    setup(sky);g.drawArrays(g.TRIANGLES,0,3)
    g.enable(g.DEPTH_TEST);setup(land);g.bindVertexArray(vao)

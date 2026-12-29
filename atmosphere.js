@@ -15,7 +15,7 @@ function atmosphere(g,program,lite){
  void main(){
    vec2 uv=vec2((gl_VertexID<<1)&2,gl_VertexID&2);
    gl_Position=vec4(uv*2.-1.,0.,1.);
-   p=vec2(uv.x,1.-uv.y);
+   p=vec2(uv.x,1.-uv.y*1.22);
  }`,`
  uniform highp sampler3D volume;
  uniform vec2 view;
@@ -46,7 +46,7 @@ function atmosphere(g,program,lite){
        vec3 tint=mix(vec3(.14,.63,.41),vec3(.47,.13,.22),smoothstep(.02,.55,altitude));
        light+=tint*energy*density*(.35+noise(vec3(q.xz*12.,t)))*5.5/float(steps);
      }
-     light*=.37*a.w;
+     light*=.37*a.w*smoothstep(.25,2.1,cue.x);
      // Cloud extinction from front to back, lit by moonlight and the aurora.
      if(p.y>.16){
        const int samples=${lite?5:10};
@@ -77,8 +77,8 @@ function atmosphere(g,program,lite){
  return (W,H,set,yaw)=>{
    g.bindFramebuffer(g.FRAMEBUFFER,fb)
    const scale=lite?.24:.36
-   if(w!==Math.ceil(W*scale)||h!==Math.ceil(H*scale)){
-     w=Math.ceil(W*scale);h=Math.ceil(H*scale)
+   if(w!==Math.ceil(W*scale)||h!==Math.ceil(H*scale*1.22)){
+     w=Math.ceil(W*scale);h=Math.ceil(H*scale*1.22)
      g.activeTexture(g.TEXTURE2);g.bindTexture(g.TEXTURE_2D,tex)
      g.texImage2D(g.TEXTURE_2D,0,g.RGBA,w,h,0,g.RGBA,g.UNSIGNED_BYTE,null)
      g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,tex,0)

@@ -9,10 +9,19 @@ function resize(){
  air.width=W*ratio;air.height=H*ratio;ctx.scale(ratio,ratio)
 }
 resize();addEventListener('resize',resize)
-let active=false,down=false,x=.78,y=1.09,tx=x,ty=y,energy=0,flash=0,lastHit=-1,lastMove=0,travel=0,wind=0
+let active=false,down=false,x=.72,y=.805,tx=x,ty=y,energy=0,flash=0,lastHit=-1,lastMove=0,travel=0,wind=0
 const stroke=[],meteors=[]
 let lift=0,boltX=.5,nextBolt=0,nextLift=0,nextCircle=0
 let chain=0,best=0,skyTime=0
+let lastDirected=-1
+const chordTime=4,mainTime=5.5
+const smooth=(lo,hi,t)=>{
+ const u=clamp((t-lo)/(hi-lo))
+ return u*u*(3-2*u)
+}
+function cueNow(){
+ if(active && music.currentTime<chordTime-.28)music.currentTime=chordTime-.28
+}
 function gesture(nx,ny,now){
  while(stroke.length && now-stroke[0].t>1300)stroke.shift()
  const prev=stroke.at(-1)
@@ -20,6 +29,10 @@ function gesture(nx,ny,now){
  stroke.push({x:nx,y:ny,t:now})
  const start=stroke.find(p=>now-p.t<235)
  const dy=ny-start.y
+ if(music.currentTime<chordTime){
+   if(stroke.some(point=>point.y-ny>.12))cueNow()
+   return
+ }
  if(Math.abs(dy)*H>Math.abs(nx-start.x)*W*1.35){
    if(dy>.205 && now>nextBolt){boltX=.2+.6*Math.random();flash=.54;nextBolt=now+2600}
    if(dy<-.17 && now>nextLift){lift=1;nextLift=now+580}
@@ -52,7 +65,8 @@ function skyAccents(dt){
 
 function hit(){
 
- const beat=music.currentTime/.75,n=Math.round(beat)
+ if(music.currentTime<chordTime)return
+ const beat=(music.currentTime-chordTime)/.75,n=Math.round(beat)
  if(n===lastHit||Math.abs(beat-n)>.25)return
  chain=n-lastHit<=2?chain+1:1;best=Math.max(best,chain)
  if(chain%3===0){
@@ -63,8 +77,8 @@ function hit(){
 function begin(){
  if(!active){
    $('small').textContent='I　 ──　 AWAKENING'
-   music.currentTime=0;active=true;body.classList.add('play')
-   chain=best=0;energy=0;lastHit=-1;nextLift=nextBolt=nextCircle=0;
+   music.currentTime=0;lastDirected=-1;skyTime=0;active=true;body.classList.add('play')
+   chain=best=0;energy=exposure=response=updraft=breeze=0;lastHit=-1;nextLift=nextBolt=nextCircle=0;
    wind=flash=lift=0;meteors.length=stroke.length=0;lastMove=performance.now();tx=.59;ty=.61
    music.play().catch(()=>{finish();$('footer span').textContent='音声を再生できません。タップして再試行'})
  }
@@ -99,7 +113,7 @@ addEventListener('pointerdown',e=>{
    pendingStart={id:e.pointerId,x:e.clientX,y:e.clientY}
    return
  }
- if(active){tx=e.clientX/W;ty=e.clientY/H;lastMove=performance.now()}
+ if(active){lastDirected=music.currentTime;tx=e.clientX/W;ty=e.clientY/H;lastMove=performance.now()}
  down=true;travel=0;begin()
  stroke.length=0;gesture(e.clientX/W,e.clientY/H,performance.now())
 })
@@ -113,10 +127,14 @@ for(let event of ['pointerup','pointercancel'])addEventListener(event,e=>{
  begin()
  if(Math.hypot(start.x-e.clientX,start.y-e.clientY)>.06*S){
    tx=clamp(e.clientX/W);ty=clamp(e.clientY/H)
-   if(start.y-e.clientY>.12*S){lift=1}
+   if(start.y-e.clientY>.12*S){cueNow();lift=1}
  }
 })
 addEventListener('pointermove',e=>{
+ if(pendingStart && pendingStart.id===e.pointerId){
+   pendingStart.rise=clamp((pendingStart.y-e.clientY)/(.36*S))
+   return
+ }
  if(exploring){
    if(dragX!==null){yaw+=(dragX-e.clientX)*2.1/H;dragX=e.clientX}
    return
@@ -130,6 +148,7 @@ addEventListener('pointermove',e=>{
    if(previous && e.pointerType==='mouse')stroke.push({...previous,t:now-15})
  }
  gesture(nx,ny,now)
+ lastDirected=music.currentTime
  if(lastMove && now-lastMove<120){
    travel+=Math.hypot(nx-tx,ny-ty)
    wind=Math.max(-1,Math.min(1,wind+(nx-tx)*3))
@@ -143,46 +162,65 @@ const flakes=Array.from({length:58},()=>[Math.random(),Math.random(),Math.random
 function line(X,Y,U,V,size,color){
  ctx.beginPath();ctx.moveTo(X,Y);ctx.lineTo(U,V);ctx.strokeStyle=color;ctx.lineWidth=size;ctx.stroke()
 }
-let last=performance.now(),response=0,updraft=0,breeze=0,exposure=.46
+let last=performance.now(),response=0,updraft=0,breeze=0,exposure=0
 function draw(now){
  const dt=Math.max(0,Math.min(.25,(now-last)/1000));last=now
- const m=active?music.currentTime:0
+ const score=active?music.currentTime:0
+ const m=Math.max(0,score-mainTime)
+ const age=score-chordTime
+ const calm=smooth(.7,3.4,score)*(1-smooth(4.25,8.25,score))
+ const tilt=smooth(4.06,7.85,score)*(1-smooth(8.1,13.8,score))
+ const endFade=1-smooth(44,48,m)
  const ease=rate=>1-Math.exp(-rate*dt)
  const peak=clamp((m-26)/10)*clamp((46-m)/6)
  const swell=clamp(m/4)*clamp((48-m)/5)
  // The sky keeps its own clock. Conducting affects emission, never the shape.
- skyTime+=dt
+ if(active&&!help.open)skyTime=score
+ if(!active)skyTime+=dt*.52
  energy*=Math.exp(-dt*.27);lift*=Math.exp(-dt*.84)
  flash*=Math.exp(-dt*4.5);wind*=Math.exp(-dt*.75)
  response+=(energy-response)*ease(2.3)
  updraft+=(lift-updraft)*ease(1.7)
  breeze+=(wind-breeze)*ease(1.25)
- const target=.46+.43*swell+.32*peak+.36*response+.24*updraft
+ const target=.84+.09*swell+.32*peak+.36*response+.24*updraft
+ const opening=1.07*smooth(-.13,.38,age)*(1-smooth(.69,4.9,age))
  exposure+=(target-exposure)*ease(1.42)
  const idle=now-lastMove>1550&&!down
- body.classList.toggle('quiet',idle&&active)
- // Lower the baton when the hand rests so the lake is unobstructed.
+ body.classList.toggle('quiet',active&&(idle||score<8))
+ // A tap conducts the pickup automatically. A real upstroke can cue the chord early.
  const rest=idle||!active
- const follow=ease(rest?2.6:14)
- x+=((rest?.78:tx)-x)*follow
- y+=((rest?1.09:ty)-y)*follow
- if(scene)scene(skyTime,exposure,response,flash,updraft,breeze,boltX,yaw,x,y,exploring||y>1.02)
+ const pickup=smooth(1.3,3.7,score)
+ const downstage=smooth(4.5,6.7,score)
+ const reach=pendingStart?.rise||0
+ const readyX=.72-.125*pickup-.09*reach
+ const readyY=.805-.22*pickup-.27*reach
+ const contact=smooth(3.65,4.03,score)
+ const openingX=readyX-.102*contact+.25*downstage
+ const openingY=readyY-.292*contact+.81*downstage
+ const scripted=score<4.35||(lastDirected<4.15&&score<6.9)
+ const follow=ease(scripted?17:rest?2.6:14)
+ x+=((scripted?openingX:rest?.78:tx)-x)*follow
+ y+=((scripted?openingY:rest?1.09:ty)-y)*follow
+ const power=active?(exposure+opening)*smooth(-.16,.12,age)*endFade:0
+ if(scene)scene(skyTime,power,response,flash,updraft,breeze,boltX,yaw,x,y,exploring||y>1.02,age,calm,tilt)
  ctx.clearRect(0,0,W,H)
  if(exploring){requestAnimationFrame(draw);return}
  ctx.globalCompositeOperation='lighter'
  if(!scene){
+   ctx.globalAlpha=clamp(power)
    for(let i=0;i<450;i++){
      const u=i/450,v=.32+.061*sin(6*u+skyTime*.09)+.026*sin(13*u+skyTime*.14)
      const g=ctx.createLinearGradient(0,v*H,0,0)
      g.addColorStop(0,'#66b39788');g.addColorStop(1,'#58528d00')
      line(u*W,v*H,(u-.04)*W,0,W/450,g)
    }
-   if(!rest)line(x*W,y*H,W*.93,H,2,'#89939b')
+   ctx.globalAlpha=1
+   line(x*W,y*H,W*.93,H,2,'#89939b')
  }
  skyAccents(dt)
  for(const f of flakes){
    f[0]=(f[0]+1+dt*(breeze*.15+.008)*f[2])%1
-   f[1]=(f[1]+dt*(.008+.049*f[2]))%1
+   f[1]=(f[1]+dt*(.008+.049*f[2])*(1-.9*calm))%1
    ctx.fillStyle='rgba(195,213,224,'+(.03+.14*f[2]+.13*Math.abs(breeze))+')'
    ctx.beginPath();ctx.arc(f[0]*W+8*sin(skyTime+f[1]*9),f[1]*H,.22+f[2]**4*1.1,0,pi*2);ctx.fill()
  }

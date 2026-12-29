@@ -5,7 +5,7 @@ function makeScene(canvas,lite){
  function program(v,f){
    let p=g.createProgram()
    for(let [type,src] of [[g.VERTEX_SHADER,v],[g.FRAGMENT_SHADER,f]]){
-     let s=g.createShader(type);g.shaderSource(s,'#version 300 es\nprecision highp float;\nuniform vec4 a,b,weather;\n'+src)
+     let s=g.createShader(type);g.shaderSource(s,'#version 300 es\nprecision highp float;\nuniform vec4 a,b,weather,cue;\n'+src)
      g.compileShader(s);if(!g.getShaderParameter(s,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(s))
      g.attachShader(p,s)
    }
@@ -70,8 +70,15 @@ function makeScene(canvas,lite){
    vec2 point=axis+vec2(.18,-.085)*h;
    vec2 eye=mat2(cos(view.y),sin(view.y),-sin(view.y),cos(view.y))*point;
    float z=eye.y;
-   float height=1.+.032*sin(7.*u+.12*t+k)+h;
+   // Sweep the onset across the lake, then unfurl the upper part of each layer.
+   float side=clamp(.5+eye.x/max(.1,z)/view.x,0.,1.);
+   float age=cue.x-side*.82-k*.20;
+   float open=smoothstep(-.18,1.37,age);
+   float height=(1.+.032*sin(7.*u+.12*t+k))*mix(.39,1.,open)
+     +h*mix(.13,1.,smoothstep(-.14,1.72,age));
+   height+=.22*cue.z*smoothstep(.0,1.6,age);
    gl_Position=vec4(2.*eye.x/view.x,2.*height-.28*z,z*.95-.5,z);
+   gl_Position.y=(gl_Position.y+gl_Position.w)/1.22-gl_Position.w;
    uv=vec3(u,h,k);
  }`,`
  in vec3 uv;in float incidence;out vec4 color;
@@ -110,6 +117,10 @@ function makeScene(canvas,lite){
    vec3 tint=mix(oxygen,red,smoothstep(.34,1.09,v+.23*cluster));
    vec3 c=tint*rays*threads+vec3(.29,.53,.32)*veil*.41;
    c+=vec3(.26,.082,.20)*exp(-abs(v+.015)*24.)*cluster;
+   float age=cue.x-.82*gl_FragCoord.x/cue.w-.20*k;
+   float reveal=smoothstep(-.14,.26,age);
+   float front=exp(-2.1*abs(age-.39));
+   c*=reveal*(1.+.56*front)*(1.-smoothstep(1.38,2.18,h));
    float weight=k<.5?1.:(k<1.5?.38:.19);
    float softness=.66+.34*smoothstep(.04,.48,incidence);
    color=vec4(c*activity*weight*softness*a.w*.31,1.);
@@ -133,7 +144,7 @@ function makeScene(canvas,lite){
    return slope;
  }
  vec3 sampleLight(vec2 p,float level){
-   return textureLod(field,vec2(p.x,1.-p.y),level).rgb*4.;
+   return textureLod(field,vec2(p.x,(1.-p.y)/1.22),level).rgb*4.;
  }
  // Soft shoulder for super-white light and saturated reflections.
  vec3 grade(vec3 c){
@@ -142,25 +153,35 @@ function makeScene(canvas,lite){
    return max(vec3(0.),(c-.055)*1.045+.055);
  }
  void main(){
-   vec2 p=uv;float t=a.x,w=p.y-.64;
+   // Reproject a pitched viewing ray into the overscan above the cached skyline.
+   float tilt=.139*cue.z;
+   float focal=1.+.111*cue.z;
+   float vy=.64-uv.y, depth=focal*cos(tilt)-vy*sin(tilt);
+   vec2 p=vec2(.5+(uv.x-.5)/depth,.64-(vy*cos(tilt)+focal*sin(tilt))/depth);
+   float t=a.x,w=p.y-.64;
    vec2 l=p;
    float glint=0.;
    if(w>0.){
      vec2 slope=lakeSlope(p,t);
-     float amp=.006+.006*abs(weather.z)+.002*b.y;
+     float amp=(.006+.006*abs(weather.z)+.002*b.y)*(1.-.93*cue.y);
      float capillary=sin(w*1300.+8.*slope.x+t*1.8)+.52*sin(w*2133.+17.*p.x-t);
      l.y=.64-w+amp*(slope.y*(.17+5.5*w)+capillary*w*2.9);
      l.x+=amp*slope.x*(.15+2.1*w)/view.x;
      glint=clamp(slope.y,-1.,1.);
    }
-   vec4 world=texture(sky,vec2(l.x,1.-l.y));
-   vec4 air=texture(mist,vec2(l.x,1.-l.y));
-   vec3 base=world.rgb;
+   vec4 world=texture(sky,vec2(l.x,(1.-l.y)/1.22));
+   vec4 air=texture(mist,vec2(l.x,(1.-l.y)/1.22));
+   float lit=smoothstep(-.03,1.6,cue.x);
+   float preglow=smoothstep(-2.15,-.04,cue.x)*(1.-smoothstep(.2,1.8,cue.x));
+   float ridge=exp(-15.*abs(l.y-.519)-4.*abs(l.x-.34));
+   vec3 base=world.rgb*mix(vec3(.54,.55,.62),vec3(1.),lit);
+   base+=vec3(.037,.26,.125)*preglow*ridge*(1.-.88*world.a);
    vec3 core=sampleLight(l,0.);
    vec3 haze=sampleLight(l,3.)*.29+sampleLight(l,5.)*.32+sampleLight(l,7.)*.31;
    vec3 glow=core*.94+haze*.65;
    float skyMask=1.-world.a;
    base+=world.a*base*(sampleLight(vec2(l.x,.29),5.)*.49+vec3(.015,.075,.046)*a.w);
+   base+=world.a*base*cue.z*vec3(.09,.63,.28);
    vec3 c=base+glow*(1.-base*.78)*skyMask;
    // Low fog over the far shore softens tree silhouettes and their reflections.
    float fog=exp(-abs(.635-l.y)*61.)*(.6+.24*sin(21.*l.x+t*.06)+.16*sin(9.*l.x-t*.043));
@@ -181,9 +202,9 @@ function makeScene(canvas,lite){
      float d=length(vec2(dx,dy*(w>0.?.44:1.)));
      c+=vec3(1.,.49,.12)*(.97*exp(-d*560.)+.14*exp(-d*75.))*(w>0.?.68+.27*glint:1.);
    }
-   c*=1.-.66*dot(p-.5,p-.5);
+   c*=1.-.66*dot(uv-.5,uv-.5);
    if(p.y>.70){
-     vec4 rock=texture(sky,vec2(p.x,1.-p.y));
+     vec4 rock=texture(sky,vec2(p.x,(1.-p.y)/1.22));
      c=mix(c,rock.rgb*(1.+.82*sampleLight(vec2(l.x,.22),6.)),rock.a);
    }
    color=vec4(grade(c),1.);
@@ -200,27 +221,30 @@ function makeScene(canvas,lite){
  let W,H
  g.useProgram(composite);g.uniform1i(g.getUniformLocation(composite,'field'),1);g.uniform1i(g.getUniformLocation(composite,'mist'),2)
  g.blendFunc(g.ONE,g.ONE)
- return (time,power,level,flash,lift,wind,boltX,yaw,tipX,tipY,exploring)=>{
+ return (time,power,level,flash,lift,wind,boltX,yaw,tipX,tipY,exploring,age,calm,tilt)=>{
 
    if(W!==canvas.width||H!==canvas.height){
      W=canvas.width;H=canvas.height;g.viewport(0,0,W,H)
      g.activeTexture(g.TEXTURE1);g.bindTexture(g.TEXTURE_2D,field)
-     g.texImage2D(g.TEXTURE_2D,0,hdr?g.RGBA16F:g.RGBA8,W,H,0,g.RGBA,hdr?g.HALF_FLOAT:g.UNSIGNED_BYTE,null)
+     g.texImage2D(g.TEXTURE_2D,0,hdr?g.RGBA16F:g.RGBA8,W,Math.ceil(H*1.22),0,g.RGBA,hdr?g.HALF_FLOAT:g.UNSIGNED_BYTE,null)
      g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR)
      g.bindFramebuffer(g.FRAMEBUFFER,fb);g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,field,0)
    }
    renderWorld(sky,W,H,yaw)
    function set(p){
-     g.useProgram(p);g.uniform4f(g.getUniformLocation(p,'a'),time,0,0,power)
+     g.useProgram(p)
+     g.uniform4f(g.getUniformLocation(p,'cue'),age,calm,tilt,W)
+     g.uniform4f(g.getUniformLocation(p,'a'),time,0,0,power)
      g.uniform4f(g.getUniformLocation(p,'weather'),0,lift,wind,boltX)
      g.uniform4f(g.getUniformLocation(p,'b'),1,level,Math.min(1,W/H*.61),flash)
    }
    renderAir(W,H,set,yaw)
+   g.viewport(0,0,W,Math.ceil(H*1.22))
    g.bindFramebuffer(g.FRAMEBUFFER,fb);g.clear(g.COLOR_BUFFER_BIT);g.enable(g.BLEND);set(curtain);g.uniform2f(g.getUniformLocation(curtain,"view"),W/H,yaw)
    g.drawArraysInstanced(g.TRIANGLE_STRIP,0,8194,3)
    g.bindFramebuffer(g.FRAMEBUFFER,null);g.disable(g.BLEND)
    g.activeTexture(g.TEXTURE1);g.bindTexture(g.TEXTURE_2D,field);g.generateMipmap(g.TEXTURE_2D)
-   set(composite);g.uniform2f(g.getUniformLocation(composite,"view"),W/H,yaw);g.drawArrays(g.TRIANGLES,0,3)
+   g.viewport(0,0,W,H);set(composite);g.uniform2f(g.getUniformLocation(composite,"view"),W/H,yaw);g.drawArrays(g.TRIANGLES,0,3)
    if(!exploring){
      g.useProgram(baton);g.uniform4f(g.getUniformLocation(baton,'a'),tipX,tipY,W/H,power)
      g.drawArraysInstanced(g.TRIANGLE_STRIP,0,50,65)
