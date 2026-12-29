@@ -2,9 +2,7 @@
 
 Lift the northern lights from a mountain lake and conduct the sky with every beat.
 
-[ブラウザで遊ぶ](https://nishi10000.github.io/aurora-orchestra/)
-
-![演奏画面](gameplay.jpg)
+[v3 プレビュー](https://nishi10000.github.io/aurora-orchestra/v3/) ・ [v2](https://nishi10000.github.io/aurora-orchestra/)
 
 クリック、タップ、Space で開始。マウス移動、スワイプ、タップまたは Space で指揮します。約0.75秒ごとの拍を中心に前後約0.19秒の入力で光を重ねます。48秒で終了し、再プレイできます。
 
@@ -12,19 +10,24 @@ Lift the northern lights from a mountain lake and conduct the sky with every bea
 
 上に振ると光の波、素早く下に振ると稲妻、横振りで風、円を描くと雪の渦が現れます。2拍以内の間隔で共鳴をつなぐと3回ごとに流星が降ります。右上の「？」で曲を一時停止し、操作ガイドを表示します。閉じると再開します。効果は映像に反映され、楽曲は固定です。
 
+## 描画
+
+WebGL 2 を推奨。geometry.mjs が Three.js の PlaneGeometry と ImprovedNoise を使って湖を囲む地形を生成します。world.js が視点変更時に地形と針葉樹、星空、月を描画。scene.js は毎フレーム光のカーテンと水面の反射、雲、タクトを描き、game.js で指揮と演奏、雪や稲妻を制御します。湖畔から水平に360度見回せます。反射は画面上の近似で、雲はノイズを使った表現です。WebGL 2 がない場合は簡易版です。
+
+ゲーム本編の映像に外部画像やモデルは使いません。音源は v2 と同じ Sound のオリジナル曲です。スマートフォンはタッチエミュレーションまで確認し、実機は未確認です。
+
 ## 再構築
 
-Python 3 で python3 build.py を実行。index.html、scene.js、game.js、lake.png、awakening.mp3 を単体HTMLに埋め込みます。開発中は python3 -m http.server 8000 で localhost:8000 を開けます。
+Python 3 で python3 build.py を実行すると、音楽とスクリプトを含む Aurora-v3.html が生成されます。開発中は python3 -m http.server 8000 で localhost:8000 を開けます。
 
-WebGL 2 の透視投影したリボンと湖面反射、Canvas 2D の指揮棒、光の糸、雪。背景は固定視点の生成画像です。WebGL 2 がない環境は簡易描画。Chrome のデスクトップとタッチエミュレーションで確認。スマートフォン実機は未確認。
+vendor/alpine.js は geometry.mjs のバンドルです。ソースを変更する場合は three@0.187.0 と esbuild をインストールし、以下を実行してください。
 
-## 制作記録
+```sh
+npx esbuild geometry.mjs --bundle --minify --format=iife --global-name=Alpine --outfile=vendor/alpine.js
+python3 build.py
+```
 
-Codex で実装。画像は OpenAI ImageGen で作成した構想画から湖畔を生成。音楽は Sound で生成し FFmpeg で MP3 に変換。生成時の指示を以下に記録。
-
-### Lake
-
-Prepare a clean background plate of this exact setting, wide landscape 16:9. REMOVE ALL AURORA, light ripples, magical elements and ALL foreground elements (hand, baton, rocks, near banks). Keep just the beautiful deep midnight navy sky with thousands of tiny pinprick stars and very subtle wisps of milky way, snow covered mountainous alpine valley, pine trees, tiny warmly lit cabin at left, and their perfect mirror image in gently rippled dark open lake. Completely uninterrupted open water in bottom third. Distant shore horizontal at 66% down image. Photoreal, natural cinematic texture and exposure, no text.
+Three.js のライセンスは vendor/THREE-LICENSE.txt に同梱しています。
 
 ### Music
 

@@ -1,11 +1,12 @@
 const $=s=>document.querySelector(s),lake=$('#lake'),air=$('#air'),ctx=air.getContext('2d'),music=$('audio'),body=document.body
-const scene=makeScene(lake), clamp=x=>Math.max(0,Math.min(1,x)),pi=Math.PI,sin=Math.sin
+const lite=matchMedia('(pointer:coarse)').matches||innerWidth<650
+const scene=makeScene(lake,lite), clamp=x=>Math.max(0,Math.min(1,x)),pi=Math.PI,sin=Math.sin
 let W,H,S
 function resize(){
  W=innerWidth;H=innerHeight;S=Math.min(W,H)
- const ratio=Math.min(devicePixelRatio,Math.sqrt(2000000/(W*H)))
+ const ratio=Math.min(devicePixelRatio,Math.sqrt((lite?750000:2000000)/(W*H)))
  lake.width=Math.round(W*ratio);lake.height=Math.round(H*ratio)
- air.width=W*devicePixelRatio;air.height=H*devicePixelRatio;ctx.scale(devicePixelRatio,devicePixelRatio)
+ air.width=W*ratio;air.height=H*ratio;ctx.scale(ratio,ratio)
 }
 resize();addEventListener('resize',resize)
 let active=false,down=false,x=.51,y=.68,tx=x,ty=y,energy=0,glint=0,flash=0,lastHit=-1,lastMove=0,travel=0,wind=0
@@ -102,14 +103,27 @@ help.onclick=e=>{if(e.target===help)help.close()}
 $('#sound').onclick=()=>{music.muted=!music.muted;body.classList.toggle('mute',music.muted)}
 $('#full').onclick=()=>document.fullscreenElement?document.exitFullscreen():body.requestFullscreen()
 if(!document.fullscreenEnabled)$('#full').hidden=true
+if(!scene)$('#look').hidden=true
+let exploring=false,yaw=0,dragX=null
+$('#look').onclick=()=>{
+ exploring=!exploring;dragX=null;down=false
+ body.classList.toggle('explore',exploring)
+ $('#look').setAttribute('aria-pressed',exploring)
+}
 addEventListener('pointerdown',e=>{
  if(e.target.closest('nav,dialog'))return
+ if(document.activeElement instanceof HTMLButtonElement)document.activeElement.blur()
+ if(exploring){dragX=e.clientX;return}
  if(active){tx=e.clientX/W;ty=e.clientY/H;lastMove=performance.now()}
  down=true;travel=0;begin()
  stroke.length=0;gesture(e.clientX/W,e.clientY/H,performance.now())
 })
-for(let event of ['pointerup','pointercancel'])addEventListener(event,()=>down=false)
+for(let event of ['pointerup','pointercancel'])addEventListener(event,()=>{down=false;dragX=null})
 addEventListener('pointermove',e=>{
+ if(exploring){
+   if(dragX!==null){yaw+=(dragX-e.clientX)*2.1/H;dragX=e.clientX}
+   return
+ }
  if(help.open||!active||(!down&&e.pointerType!=='mouse'))return
  const nx=e.clientX/W,ny=e.clientY/H
  const now=performance.now()
@@ -127,7 +141,7 @@ addEventListener('pointermove',e=>{
  }
  lastMove=performance.now();tx=nx;ty=ny
 })
-addEventListener('keydown',e=>{if(!help.open&&e.code==='Space'&&!e.repeat&&e.target===body){e.preventDefault();begin()}})
+addEventListener('keydown',e=>{if(!exploring&&!help.open&&e.code==='Space'&&!e.repeat&&e.target===body){e.preventDefault();begin()}})
 const flakes=Array.from({length:185},()=>[Math.random(),Math.random(),Math.random()])
 function glow(X,Y,r,alpha){
  let g=ctx.createRadialGradient(X,Y,0,X,Y,r)
@@ -154,8 +168,10 @@ function draw(now){
  let power=(.92+.31*energy+.28*glint+.39*peak+.115*pulse)*clamp((48-m)/4)
  let rootX=.5+(x-.5)*.86,rootY=.59* (1-rise)+rise*(.19+.55*y)
  rootY=Math.min(rootY,.58)
- if(scene)scene(skyTime,active?rootX:.6,active?rootY:.47,active?power*(.09+.91*clamp(m/.85)):.18,active?rise:1,energy+peak*.45,flash,wave,lift,wind,boltX)
- ctx.clearRect(0,0,W,H);ctx.lineWidth=1;ctx.globalCompositeOperation='lighter'
+ if(scene)scene(skyTime,active?rootX:.6,active?rootY:.47,active?power*(.09+.91*clamp(m/.85)):.18,active?rise:1,energy+peak*.45,flash,wave,lift,wind,boltX,yaw,x,y,exploring)
+ ctx.clearRect(0,0,W,H)
+ if(exploring){trail.length=0;requestAnimationFrame(draw);return}
+ ctx.lineWidth=1;ctx.globalCompositeOperation='lighter'
  skyAccents(dt)
  // Lake pulses and the filament bundle drawn up from the water
  for(let i=0;i<5;i++){
@@ -204,6 +220,7 @@ function draw(now){
  trail.push([X,Y,now]);while(now-trail[0][2]>260)trail.shift()
  for(let i=1;i<trail.length;i++)line(...trail[i-1].slice(0,2),...trail[i].slice(0,2),2,'rgba(255,222,166,'+(.55*i/trail.length)+')')
  ctx.globalCompositeOperation='source-over'
+ if(!scene){
  // Ivory baton with a turned handle, pivoting around the tip.
  ctx.save();ctx.translate(X,Y);ctx.rotate(Math.atan2(H*1.04-Y,Math.max(S*.28,W*.94-X)))
  const length=Math.hypot(W,H)*1.2,grip=Math.min(length,S*.51)
@@ -211,7 +228,8 @@ function draw(now){
  ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(grip,-2.6);ctx.lineTo(grip,2.6);ctx.fillStyle='#ffe7bf';ctx.fill()
  line(grip,0,length+S*.24,0,12,'#0d1825');line(grip,0,length+S*.24,0,3,'#394252')
  for(let p of [0,6,9,28])line(grip+p,-6,grip+p,6,2,'#d5af73')
- ctx.restore();ctx.globalCompositeOperation='lighter'
+ ctx.restore()}
+ ctx.globalCompositeOperation='lighter'
  glow(X,Y,S*(.054+.042*glint+.012*pulse),1)
  ctx.fillStyle='white';ctx.beginPath();ctx.arc(X,Y,2.8,0,2*pi);ctx.fill()
  requestAnimationFrame(draw)
