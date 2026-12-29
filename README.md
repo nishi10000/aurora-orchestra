@@ -1,42 +1,26 @@
-# Aurora Orchestra — I. Awakening
+# Aurora Orchestra · Improvisation
 
-Conduct a nocturne as the northern lights drift over an alpine lake.
+[演奏する](https://nishi10000.github.io/aurora-orchestra/v7/) ・ [前作 First Light](https://nishi10000.github.io/aurora-orchestra/v6/)
 
-[v6 First Light](https://nishi10000.github.io/aurora-orchestra/v6/) ・ [v5](https://nishi10000.github.io/aurora-orchestra/v5/) ・ [v4](https://nishi10000.github.io/aurora-orchestra/v4/) ・ [v3](https://nishi10000.github.io/aurora-orchestra/v3/) ・ [v2](https://nishi10000.github.io/aurora-orchestra/)
+Play the northern lights with a gesture. Your movements shape the harmony, the pace and the light above the lake.
 
-クリック、タップ、Space で開始。マウス移動、スワイプ、タップまたは Space で指揮します。約0.75秒ごとの拍を中心に前後約0.19秒の入力で光を重ねます。序奏を含む約53.5秒で終了し、再プレイできます。
+## 演奏
 
-## 指揮と天候
+最初にタップかクリックで和音を鳴らします。マウスの移動やスワイプで、好きな間合いで演奏してください。スマホの初回のみ、指を離すと音が始まります。低い位置でチェロ、高い位置でヴァイオリンやフルート、大きく振ると和音、円を描くとハープの分散和音が鳴ります。静止すると余韻が残ります。Spaceでも音を出せます。
 
-振り上げると空の明るさが少し遅れて変わり、素早く振り下ろすと遠くの雲が光ります。横振りや円を描く動きで風向きが変わります。2拍以内の間隔で共鳴をつなぐと3回ごとに流星が降ります。右上の「？」で曲を一時停止し、操作ガイドを表示します。閉じると再開します。効果は映像に反映され、楽曲は固定です。
+□ または Escape で演奏を終え、「聴き返す」で直前の演奏を再現できます。再演では発音したイベントの音符、音色、強さ、時刻を使います。音を出さなかった軌跡は含みません。演奏の記録はこのページのメモリ内のみで保持し、次の演奏やページの再読み込みで消えます。マイクは使いません。
 
-## First Light
+## 仕組み
 
-タップまたはクリックで序奏が始まります。最初の4秒で風と水面が静まり、山の向こうに予光が現れます。4秒の和音に合わせて左から右に光が広がり、視線が空へ移ります。8秒頃にタクトが視界から消え、通常の画角に戻ります。上にスワイプするかクリック後にマウスを振り上げると、和音の直前まで進みます。
-
-カメラは上空を22%余分に描き、視線の回転に応じて投影し直します。演出の進行には音源の再生位置を使います。右上の「？」を開くと演奏を一時停止します。
-
-## 空の描画
-
-- 光の帯は湖を囲む3層の曲面です。奥行き、折り目、発光の強弱を別々の速度で変化させます。タクトの座標は空の形の計算には使いません。
-- タクトの発光や軌跡、湖の合図をなくし、手を止めるとタクトが下がります。拍に合うと夜空が徐々に明るくなります。
-
-- geometry.mjs で斜面の土砂を5回移動し、world.js で斜度や標高による積雪、前景の雪岩を描きます。
-- atmosphere.js が低解像度のレイマーチングでオーロラの奥の発光と雲の濃度を計算し、scene.js の高解像度の光の筋と合成します。PCでは20段と10段、軽量設定では10段と5段です。
-- 対応環境で浮動小数点の描画バッファを使用し、非対応では8ビットに切り替えます。ブルームは複数の縮小レベルから合成します。
-- スマホでは指を離したタイミングで音楽を開始します。PCのマウス操作では押した時点で開始します。
-
-## 描画
-
-WebGL 2 を推奨。geometry.mjs が Three.js の PlaneGeometry と ImprovedNoise を使って湖を囲む地形を生成します。world.js が視点変更時に地形と針葉樹、星空、月を描画。scene.js は毎フレーム光のカーテンと水面の反射、雲、タクトを描き、game.js で指揮と演奏、雪や遠雷の光を制御します。湖畔から水平に360度見回せます。反射は画面上の近似で、湖の波は複数の進行波の合成です。WebGL 2 がない場合は簡易版です。
-
-ゲーム本編の映像に外部画像やモデルは使いません。音源は Sound で生成した風、弦と和音、v2 のオリジナル曲を重ねた first-light.mp3 です。スマートフォンはタッチエミュレーションまで確認し、実機は未確認です。
+- orchestra.js が Web Audio で単音を移調し、手の動きから和音、音域、音の間隔、音量を決めます。実測した音高を使い、左右の定位とステレオ残響を加えます。楽器は4種類の録音をそれぞれ1音から展開します。v6以前の固定曲は読み込みません。
+- game.js で操作、再演と表示を制御。拍の判定や制限時間はありません。scene.js でオーロラの細い光の筋を画素の幅に合わせて平滑化し、複数の解像度で合成します。atmosphere.js では発光と雲をレイマーチングで計算します。
+- WebGL 2 推奨。地形は geometry.mjs と Three.js の PlaneGeometry、ImprovedNoise で生成し、world.js で星空や森林と合わせて描画します。反射は画面上の近似です。WebGL 2 がない環境では簡易表示になります。
 
 ## 再構築
 
-Python 3 で python3 build.py を実行すると、音楽とスクリプトを含む Aurora-v6.html が生成されます。開発中は python3 -m http.server 8000 で localhost:8000 を開けます。
+Python 3 で python3 build.py を実行すると、音とスクリプトを埋め込んだ Aurora-v7.html が生成されます。開発中は python3 -m http.server 8000 で localhost:8000 を開けます。音のファイルが必要なので、分割版 index.html は HTTP 経由で開いてください。
 
-vendor/alpine.js は geometry.mjs のバンドルです。ソースを変更する場合は three@0.187.0 と esbuild をインストールし、以下を実行してください。
+vendor/alpine.js を作り直すときのみ three@0.187.0 と esbuild を用意します。
 
 ```sh
 npx esbuild geometry.mjs --bundle --minify --format=iife --global-name=Alpine --outfile=vendor/alpine.js
@@ -45,14 +29,11 @@ python3 build.py
 
 Three.js のライセンスは vendor/THREE-LICENSE.txt に同梱しています。
 
-### First Light · Sound
+## 音色の制作
 
-Original cinematic orchestral opening cue, D major, 80 BPM. One breathtaking opening chord. Seconds 0–2 very quiet distant cold lake wind fading to stillness. Seconds 2–4 a single soft rising bowed string swell, expectant, molto crescendo. At EXACTLY 4 seconds the full symphony orchestra enters together with a clear, sudden, majestic resonant D major add9 chord, deep basses, soaring high strings, rounded French horns and a soft cymbal bloom. Sustain that ONE expansive, luminous harmony, then fall away naturally to a very quiet shimmering tail by second 10. Realistic concert hall, huge dynamic contrast, awe and stillness. Instrumental, no vocals, no drums or melody.
+Sound で生成した単音にトリミング、フェード、音域調整を施し、32 kHz モノラル WAV として収録しました。生成指示は以下のとおりです。
 
-Field recording, ambience only. A soft low cold breeze over a still Arctic lake in the distance, delicate airy wind whispering through pine needles, distant gently lapping water. Subtle and quiet. No birds, footsteps, people, speech or music.
-
-FFmpeg で序奏の先頭1.97秒をカットし、和音の立ち上がりを4秒に合わせました。風は3秒までに消え、5.5秒から元の楽曲が重なります。
-
-### Music
-
-Original instrumental cinematic orchestral nocturne, Aurora Orchestra, a 48 second movement at a steady 80 BPM in D major. Luminous felt piano and delicate harp picking a clear steady quarter pulse from the start, warm legato cellos and violins swell in after 3 seconds, elegant rising melody and breathtaking expansive shimmering orchestral crescendo at 33 seconds then gently resolve with a soft tail. Spacious natural hall, intimate expressive real instruments. No voices.
+- cello — Solo cello D3 146.83 Hz, one long bowed note, warm low resonant body. Isolated dry studio sampler recording of just ONE note, begins immediately. Hold steadily the entire time without pitch change. Minimal vibrato. No melody, no other instruments, no accompaniment, no voices, no effects.
+- violin — Solo orchestral violin A4 440 Hz, single bowed sustained pitch, sweet soft legato. Isolated dry studio sampler recording of just ONE note, begins immediately. Hold steadily the entire time without pitch change. Minimal vibrato. No melody, no other instruments, no accompaniment, no voices, no effects.
+- flute — Solo concert flute D5 587.33 Hz, single beautiful airy sustained note, warm and gentle. Isolated dry studio sampler recording of just ONE note, begins immediately. Hold steadily the entire time without pitch change. Minimal vibrato. No melody, no other instruments, no accompaniment, no voices, no effects.
+- harp — One single clear concert harp string pluck, D4 293.66 Hz, a crisp soft attack at the start, then only the rich natural decaying resonance trailing to silence. Isolated dry studio sampler recording of just ONE note, begins immediately. No melody, no other instruments, no accompaniment, no voices, no effects.

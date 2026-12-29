@@ -25,7 +25,7 @@ function atmosphere(g,program,lite){
    return .55*noise(q)+.29*noise(2.17*q)+.16*noise(4.55*q);
  }
  void main(){
-   float jitter=.35+.30*noise(vec3(gl_FragCoord.xy,.5));
+   const float jitter=.5;
    float lateral=(p.x-.5)*view.x;
    float azimuth=view.y+atan(lateral);
    vec3 ray=normalize(vec3(sin(azimuth),(.64-p.y)/length(vec2(1.,lateral)),cos(azimuth)));
@@ -34,19 +34,19 @@ function atmosphere(g,program,lite){
    float cover=0.;
    if(p.y<.61){
      // Integrate vertical emission along the line of sight through rippling sheets.
-     const int steps=${lite?10:20};
+     const int steps=${lite?14:24};
      for(int i=0;i<steps;i++){
        float d=1.25+(float(i)+jitter)*3.6/float(steps);
        vec3 q=ray*d;
        float altitude=q.y-.54;
        float fold=.58*sin(q.x*2.8+t)+.22*sin(q.x*6.7-t+q.z)+.31*sin(q.z*2.+t);
        float offset=q.z+.33*q.x+fold+.3*noise(vec3(q.xz*3.,t));
-       float density=exp(-9.*abs(abs(offset)-2.65));
+       float density=exp(-6.4*abs(abs(offset)-2.65));
        float energy=smoothstep(-.06,.1,altitude)*exp(-max(0.,altitude)*2.6);
        vec3 tint=mix(vec3(.14,.63,.41),vec3(.47,.13,.22),smoothstep(.02,.55,altitude));
-       light+=tint*energy*density*(.35+noise(vec3(q.xz*12.,t)))*5.5/float(steps);
+       light+=tint*energy*density*(.62+.38*noise(vec3(q.xz*4.,t)))*5.5/float(steps);
      }
-     light*=.37*a.w*smoothstep(.25,2.1,cue.x);
+     light*=.245*a.w*smoothstep(.25,2.1,cue.x);
      // Cloud extinction from front to back, lit by moonlight and the aurora.
      if(p.y>.16){
        const int samples=${lite?5:10};

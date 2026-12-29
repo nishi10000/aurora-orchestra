@@ -52,8 +52,8 @@ function worldPass(g,program,lite){
    float mist=fbm(p*16.);
    c+=band*vec3(.12,.16,.23)*mist*mist*2.5;
    c+=vec3(.085,.095,.16)*smoothstep(.51,.85,fbm(p*vec2(4.,13.)));
-   float star=stars(p,80.,.89)+stars(p,173.,.93)*.7+stars(p,304.,.966)*(.4+band);
-   c+=star*.75*mix(vec3(.72,.83,1.),vec3(1.,.82,.59),hash(floor(p*80.)))*smoothstep(.02,.23,h);
+   float star=stars(p,80.,.89)+stars(p,155.,.95)*.54+stars(p,235.,.977)*(.18+.55*band);
+   c+=star*.68*mix(vec3(.72,.83,1.),vec3(1.,.82,.59),hash(floor(p*80.)))*smoothstep(.02,.23,h);
    vec2 delta=vec2(atan(sin(lon-.54),cos(lon-.54)),p.y-.325);
    float d=length(delta*vec2(1.05,1.));
    c+=vec3(.45,.67,1.)*(.29*exp(-d*22.)+.48*exp(-d*75.));

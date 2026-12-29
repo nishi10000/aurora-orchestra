@@ -98,11 +98,11 @@ function makeScene(canvas,lite){
    float s=(flow+.006*sin(25.*flow-.22*t))*.15915494;
    float arc=noise(s-.0013*t,11.);
    float cluster=noise(s+.00052*t,53.);
-   float detail=noise(s,252.);
-   float bands=mix(noise(s,1230.),.5,smoothstep(.45,1.5,fwidth(s)*1230.));
-   float fine=mix(noise(s,3760.),.5,smoothstep(.45,1.6,fwidth(s)*3760.));
-   float threads=.45+.32*detail+.39*bands+.21*fine;
-   float v=h+.028*(cluster-.5)+.013*(detail-.5);
+   float detail=noise(s,176.);
+   // Integrate narrow strands over their pixel footprint before sampling the bloom.
+   float bands=mix(noise(s,586.),.5,smoothstep(.16,.76,fwidth(s)*586.));
+   float threads=.59+.32*detail+.17*bands;
+   float v=h+.028*(cluster-.5)+.006*(detail-.5);
    float edge=smoothstep(-.095,.095,v);
    float height=max(0.,v);
    float rays=edge*exp(-height*(2.21-.88*cluster-.54*arc));
@@ -174,15 +174,17 @@ function makeScene(canvas,lite){
    float lit=smoothstep(-.03,1.6,cue.x);
    float preglow=smoothstep(-2.15,-.04,cue.x)*(1.-smoothstep(.2,1.8,cue.x));
    float ridge=exp(-15.*abs(l.y-.519)-4.*abs(l.x-.34));
-   vec3 base=world.rgb*mix(vec3(.54,.55,.62),vec3(1.),lit);
+   vec3 base=world.rgb*mix(vec3(.58,.6,.67),vec3(1.),lit);
    base+=vec3(.037,.26,.125)*preglow*ridge*(1.-.88*world.a);
-   vec3 core=sampleLight(l,0.);
+   vec3 core=mix(sampleLight(l,.72),sampleLight(l,1.86),.47);
    vec3 haze=sampleLight(l,3.)*.29+sampleLight(l,5.)*.32+sampleLight(l,7.)*.31;
    vec3 glow=core*.94+haze*.65;
    float skyMask=1.-world.a;
    base+=world.a*base*(sampleLight(vec2(l.x,.29),5.)*.49+vec3(.015,.075,.046)*a.w);
    base+=world.a*base*cue.z*vec3(.09,.63,.28);
-   vec3 c=base+glow*(1.-base*.78)*skyMask;
+   // Fade stars behind bright sheets instead of adding both at full intensity.
+   float veil=smoothstep(.085,.55,glow.g)*skyMask;
+   vec3 c=base*(1.-.48*veil)+glow*(1.-base*.42)*skyMask;
    // Low fog over the far shore softens tree silhouettes and their reflections.
    float fog=exp(-abs(.635-l.y)*61.)*(.6+.24*sin(21.*l.x+t*.06)+.16*sin(9.*l.x-t*.043));
    c+=fog*(vec3(.035,.058,.073)+haze*.08);
