@@ -43,10 +43,10 @@ function atmosphere(g,program,lite){
        float offset=q.z+.33*q.x+fold+.3*noise(vec3(q.xz*3.,t));
        float density=exp(-9.*abs(abs(offset)-2.65));
        float energy=smoothstep(-.06,.1,altitude)*exp(-max(0.,altitude)*2.6);
-       vec3 tint=mix(vec3(.06,.78,.62),vec3(.65,.18,.56),smoothstep(.02,.55,altitude));
+       vec3 tint=mix(vec3(.14,.63,.41),vec3(.47,.13,.22),smoothstep(.02,.55,altitude));
        light+=tint*energy*density*(.35+noise(vec3(q.xz*12.,t)))*5.5/float(steps);
      }
-     light*=a.w*smoothstep(.0,.52,b.x);
+     light*=.37*a.w;
      // Cloud extinction from front to back, lit by moonlight and the aurora.
      if(p.y>.16){
        const int samples=${lite?5:10};
@@ -55,7 +55,7 @@ function atmosphere(g,program,lite){
        for(int i=0;i<samples;i++){
          float f=(float(i)+jitter)/float(samples);
          vec3 q=ray*(1.2+f*3.2);
-         vec3 point=q*vec3(1.7,4.1,1.7)+vec3(t*.44+weather.z*.18,0.,7.);
+         vec3 point=q*vec3(1.7,4.1,1.7)+vec3(t*.44+weather.z*.035,0.,7.);
          float density=mass(point)-.50-.58*abs(q.y-.62);
          float opacity=smoothstep(-.035,.23,density)*band*(1.-cover)*3.1/float(samples);
          float edge=clamp(.5+2.8*(density+.5-noise(point+vec3(.22,.33,.16))),.05,1.);

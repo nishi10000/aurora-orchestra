@@ -23,9 +23,9 @@ function makeScene(canvas,lite){
    float aspect=a.z;
    vec2 dir=normalize(vec2(max(.28*min(1.,aspect),(.94-a.x)*aspect),1.04-a.y));
    vec2 side=vec2(-dir.y,dir.x);
-   float stem=.5*min(1.,aspect);
+   float stem=.41*min(1.,aspect);
    float d=s<.5?stem*u:stem+(s-1.+u)*.05;
-   float radius=s<.5?mix(.00087,.0046,u):.0105+.0025*sin(min(1.,(d-stem)*4.)*3.14159);
+   float radius=s<.5?mix(.00096,.0027,u):.0085+.0018*sin(min(1.,(d-stem)*4.)*3.14159);
    float z=1./(1.+d*.77);
    vec2 p=vec2(a.x,a.y)+vec2(1./aspect,1.)*(dir*d+side*cos(theta)*radius/z);
    gl_Position=vec4((2.*p.x-1.)*z,(1.-2.*p.y)*z,.001*sin(theta)*z,z);
@@ -36,57 +36,83 @@ function makeScene(canvas,lite){
    if(normal.z<0.)discard;
    vec3 N=normalize(normal);
    float d=lengthwise;
-   bool gold=d>=0.&&(d<.009||abs(d-.017)<.0016||abs(d-.05)<.002||abs(d-.12)<.004);
-   vec3 pigment=d<0.?vec3(.96,.82,.61):gold?vec3(.95,.59,.2):vec3(.048,.063,.095);
+   vec3 pigment=d<0.?vec3(.54,.57,.59):vec3(.049,.042,.036);
    float key=max(0.,dot(N,normalize(vec3(.3,-.7,.63))));
-   vec3 tint=vec3(.12,.67,.59)*a.w*max(0.,-N.y);
-   vec3 c=pigment*(.35+key*.66+tint)+pow(key,22.)*vec3(.52,.46,.32);
-   c+=pow(1.-N.z,3.)*vec3(.18,.36,.46);
+   vec3 c=pigment*(.19+key*.69)+pow(key,24.)*vec3(.056,.072,.084);
+   c+=vec3(.01,.05,.04)*max(0.,-N.y)*a.w;
    color=vec4(c,1.);
  }`)
+ // Each sheet wraps around the lake. Altitude is nearly constant; changing
+ // distance, perspective and overlapping folds create the moving lower edge.
  const curtain=program(`
- uniform float angle;
+ uniform vec2 view;
  out vec3 uv;
+ out float incidence;
+ vec2 sheet(float u,float t,float k){
+   float current=.011*t+.046*sin(.17*t+2.*u)+.022*sin(.26*t-3.*u);
+   float drift=u+current*(k<.5?1.:-.62)+.29*k;
+   float bend=sin(5.*drift+.33*sin(3.*u+.081*t));
+   float pleat=sin(12.*drift+.86*bend+.28*sin(.14*t));
+   float curl=sin(29.*drift+1.5*pleat-.065*t);
+   float depth=3.85+1.38*k+1.02*sin(3.*u+.051*t+1.42*k-.53)
+      +.51*bend+.26*pleat+.077*curl+.028*sin(74.*drift+.83*curl);
+   float bearing=u+.074*bend+.042*pleat+.010*curl;
+   return depth*vec2(sin(bearing),cos(bearing));
+ }
  void main(){
-   float t=a.x, k=float(gl_InstanceID), side=k==1.?1.:-1.;
-   float u=float(gl_VertexID/2)/1400., h=float(gl_VertexID%2)*1.22-.12;
-   float s=u*1.4, wave=t*.35+4.*k+weather.z*.48+angle*3.;
-   float fold=sin(12.*s-wave)+.52*sin(21.*s+wave)+.13*sin(53.*s-wave);
-   float z=1.+s*.48+.15*sin(s*10.-wave)*s+.06*fold*s;
-   float spread=1.-exp(-4.*s);
-   float x=a.y+side*(s*1.31+.046*fold*spread)/z;
-   float y=mix(a.z,.205+.108*sin(7.*s-wave)+.033*fold+.147*k,spread);
-   if(k>1.5)y-=.414*spread;
-   y+=.023*spread*sin(19.*s+wave);
-   float crest=exp(-22.*abs(s-weather.x));
-   y-=.083*crest*weather.y;
-   float height=(1.+.55*crest*weather.y)*(.11+.81*spread)*(.98+.19*sin(12.*s+wave))/z;
-   x+=h*height*(.49-x)*.57+.07*weather.z;
-   y-=height*h;
-   gl_Position=vec4((x*2.-1.)*z,(1.-y*2.)*z,0.,z);
+   float k=float(gl_InstanceID);
+   float u=(float(gl_VertexID/2)/4096.-.5)*6.283185307;
+   float h=float(gl_VertexID%2)*2.44-.24;
+   float t=a.x;
+   vec2 axis=sheet(u,t,k);
+   vec2 tangent=sheet(u+.0006,t,k)-axis;
+   incidence=abs(dot(normalize(tangent),normalize(vec2(axis.y,-axis.x))));
+   vec2 point=axis+vec2(.18,-.085)*h;
+   vec2 eye=mat2(cos(view.y),sin(view.y),-sin(view.y),cos(view.y))*point;
+   float z=eye.y;
+   float height=1.+.032*sin(7.*u+.12*t+k)+h;
+   gl_Position=vec4(2.*eye.x/view.x,2.*height-.28*z,z*.95-.5,z);
    uv=vec3(u,h,k);
  }`,`
- in vec3 uv;out vec4 color;
- float hash(float x){return fract(sin(mod(x,8192.)*45.928)*3561.79);}
- float n(float x){float f=fract(x);return mix(hash(floor(x)),hash(floor(x)+1.),f*f*(3.-2.*f));}
+ in vec3 uv;in float incidence;out vec4 color;
+ // Circular noise lattice keeps the view continuous through north.
+ float hash(float p){
+   vec3 v=fract(vec3(p)*vec3(.1031,.1030,.0973));
+   v+=dot(v,v.yzx+33.33);return fract((v.x+v.y)*v.z);
+ }
+ float noise(float s,float cells){
+   float q=s*cells;
+   float f=fract(q),i=floor(q);
+   return mix(hash(mod(i,cells)),hash(mod(i+1.,cells)),f*f*(3.-2.*f));
+ }
  void main(){
    float u=uv.x,h=uv.y,k=uv.z,t=a.x;
-   float d=u*8.+.14*sin(u*23.+t*.35)+.056*t+4.*k;
-   float width=fwidth(d);
-   float rays=.29+.45*n(d*13.)+.42*mix(n(d*75.),.5,smoothstep(.45,1.5,width*75.))
-        +.37*mix(n(d*202.),.5,smoothstep(.6,2.,width*202.))+.22*n(d*42.);
-   float v=h+.014*sin(d*9.-t*.41)+.009*sin(d*24.+t*.46);
-   float hem=exp(-abs(v)*47.);
-   float light=smoothstep(-.052,.038,v)*exp(-max(v,0.)*3.12);
-   vec3 green=mix(vec3(.36,1.,.49),vec3(.075,.78,.66),.5+.5*sin(3.*d+.4*t));
-   float crest=exp(-18.*abs(u*1.4-weather.x))*weather.y;
-   green=mix(green,vec3(1.,.74,.43),crest*.82);
-   vec3 col=mix(green,mix(vec3(.79,.27,.86),vec3(1.,.47,.57),.45*b.y),smoothstep(.105,.47,v+.085*sin(d*4.)));
-   col=col*light*1.26+vec3(.57,.97,.53)*hem*(.52+.61*crest);
-   float power=(.47+.58*n(d*2.))*mix(rays,rays*rays,.52);
-   power*=smoothstep(u-.22,u+.02,b.x)*smoothstep(0.,.042,u+.022);
-   power*=k==0.?1.:(k>1.5?.54*b.y:.26+.56*b.y);
-   color=vec4(col*power*a.w*.175,1.);
+   float flow=u+(k<.5?.013:-.009)*t+.021*sin(8.*u+.11*t)+.39*k+.023*sin(.28*t+3.*u);
+   float s=(flow+.006*sin(25.*flow-.22*t))*.15915494;
+   float arc=noise(s-.0013*t,11.);
+   float cluster=noise(s+.00052*t,53.);
+   float detail=noise(s,252.);
+   float bands=mix(noise(s,1230.),.5,smoothstep(.45,1.5,fwidth(s)*1230.));
+   float fine=mix(noise(s,3760.),.5,smoothstep(.45,1.6,fwidth(s)*3760.));
+   float threads=.45+.32*detail+.39*bands+.21*fine;
+   float v=h+.028*(cluster-.5)+.013*(detail-.5);
+   float edge=smoothstep(-.095,.095,v);
+   float height=max(0.,v);
+   float rays=edge*exp(-height*(2.21-.88*cluster-.54*arc));
+   float veil=exp(-abs(v-.045)*6.8);
+   float activity=.18+.66*arc+.38*cluster;
+   float foldLight=.5+.5*cos(3.*u-.11*t+.7*sin(4.*u+.093*t));
+   activity*=.66+.73*foldLight;
+   float surge=pow(max(0.,.5+.5*sin(5.*u+.64*t+.74*sin(3.*u-.2*t))),3.);
+   activity*=.76+(.28+b.y*.48+weather.y*.42)*surge;
+   vec3 oxygen=mix(vec3(.32,.92,.53),vec3(.11,.78,.54),arc);
+   vec3 red=vec3(.54,.155,.295);
+   vec3 tint=mix(oxygen,red,smoothstep(.34,1.09,v+.23*cluster));
+   vec3 c=tint*rays*threads+vec3(.29,.53,.32)*veil*.41;
+   c+=vec3(.26,.082,.20)*exp(-abs(v+.015)*24.)*cluster;
+   float weight=k<.5?1.:(k<1.5?.38:.19);
+   float softness=.66+.34*smoothstep(.04,.48,incidence);
+   color=vec4(c*activity*weight*softness*a.w*.31,1.);
  }`)
  const composite=program(`out vec2 uv;void main(){
  vec2 v=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(v*2.-1.,0.,1.);uv=vec2(v.x,1.-v.y);}`,`
@@ -104,10 +130,6 @@ function makeScene(canvas,lite){
      dir=mat2(.42,.908,-.908,.42)*dir;
      freq*=1.72;amplitude*=.78;
    }
-   vec2 radial=(p-vec2(.5,.737))*vec2(view.x,6.5);
-   float r=length(radial);
-   float crest=sin(89.*r-8.38*t)*exp(-6.*r);
-   slope+=radial/(r+.015)*crest*b.y*1.45;
    return slope;
  }
  vec3 sampleLight(vec2 p,float level){
@@ -125,7 +147,7 @@ function makeScene(canvas,lite){
    float glint=0.;
    if(w>0.){
      vec2 slope=lakeSlope(p,t);
-     float amp=(.005+.008*abs(weather.z)+.005*b.y+.004*weather.y);
+     float amp=.006+.006*abs(weather.z)+.002*b.y;
      float capillary=sin(w*1300.+8.*slope.x+t*1.8)+.52*sin(w*2133.+17.*p.x-t);
      l.y=.64-w+amp*(slope.y*(.17+5.5*w)+capillary*w*2.9);
      l.x+=amp*slope.x*(.15+2.1*w)/view.x;
@@ -136,10 +158,13 @@ function makeScene(canvas,lite){
    vec3 base=world.rgb;
    vec3 core=sampleLight(l,0.);
    vec3 haze=sampleLight(l,3.)*.29+sampleLight(l,5.)*.32+sampleLight(l,7.)*.31;
-   vec3 glow=core+haze;
+   vec3 glow=core*.94+haze*.65;
    float skyMask=1.-world.a;
-   base+=world.a*base*(sampleLight(vec2(l.x,.29),5.)*.94+vec3(.025,.17,.14)*a.w);
+   base+=world.a*base*(sampleLight(vec2(l.x,.29),5.)*.49+vec3(.015,.075,.046)*a.w);
    vec3 c=base+glow*(1.-base*.78)*skyMask;
+   // Low fog over the far shore softens tree silhouettes and their reflections.
+   float fog=exp(-abs(.635-l.y)*61.)*(.6+.24*sin(21.*l.x+t*.06)+.16*sin(9.*l.x-t*.043));
+   c+=fog*(vec3(.035,.058,.073)+haze*.08);
    c=mix(c,c*(1.-air.a)+air.rgb+air.a*haze*.44,skyMask);
    c+=vec3(.38,.47,.75)*b.w*exp(-9.*abs(l.x-weather.w)-6.*abs(l.y-.4));
    if(w>0.){
@@ -175,7 +200,7 @@ function makeScene(canvas,lite){
  let W,H
  g.useProgram(composite);g.uniform1i(g.getUniformLocation(composite,'field'),1);g.uniform1i(g.getUniformLocation(composite,'mist'),2)
  g.blendFunc(g.ONE,g.ONE)
- return (time,x,y,power,spread,level,flash,wave,lift,wind,boltX,yaw,tipX,tipY,exploring)=>{
+ return (time,power,level,flash,lift,wind,boltX,yaw,tipX,tipY,exploring)=>{
 
    if(W!==canvas.width||H!==canvas.height){
      W=canvas.width;H=canvas.height;g.viewport(0,0,W,H)
@@ -186,13 +211,13 @@ function makeScene(canvas,lite){
    }
    renderWorld(sky,W,H,yaw)
    function set(p){
-     g.useProgram(p);g.uniform4f(g.getUniformLocation(p,'a'),time,x,y,power)
-     g.uniform4f(g.getUniformLocation(p,'weather'),wave,lift,wind,boltX)
-     g.uniform4f(g.getUniformLocation(p,'b'),spread,level,Math.min(1,W/H*.61),flash)
+     g.useProgram(p);g.uniform4f(g.getUniformLocation(p,'a'),time,0,0,power)
+     g.uniform4f(g.getUniformLocation(p,'weather'),0,lift,wind,boltX)
+     g.uniform4f(g.getUniformLocation(p,'b'),1,level,Math.min(1,W/H*.61),flash)
    }
    renderAir(W,H,set,yaw)
-   g.bindFramebuffer(g.FRAMEBUFFER,fb);g.clear(g.COLOR_BUFFER_BIT);g.enable(g.BLEND);set(curtain);g.uniform1f(g.getUniformLocation(curtain,"angle"),yaw)
-   g.drawArraysInstanced(g.TRIANGLE_STRIP,0,2802,3)
+   g.bindFramebuffer(g.FRAMEBUFFER,fb);g.clear(g.COLOR_BUFFER_BIT);g.enable(g.BLEND);set(curtain);g.uniform2f(g.getUniformLocation(curtain,"view"),W/H,yaw)
+   g.drawArraysInstanced(g.TRIANGLE_STRIP,0,8194,3)
    g.bindFramebuffer(g.FRAMEBUFFER,null);g.disable(g.BLEND)
    g.activeTexture(g.TEXTURE1);g.bindTexture(g.TEXTURE_2D,field);g.generateMipmap(g.TEXTURE_2D)
    set(composite);g.uniform2f(g.getUniformLocation(composite,"view"),W/H,yaw);g.drawArrays(g.TRIANGLES,0,3)
