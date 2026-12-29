@@ -104,21 +104,38 @@ $('#sound').onclick=()=>{music.muted=!music.muted;body.classList.toggle('mute',m
 $('#full').onclick=()=>document.fullscreenElement?document.exitFullscreen():body.requestFullscreen()
 if(!document.fullscreenEnabled)$('#full').hidden=true
 if(!scene)$('#look').hidden=true
-let exploring=false,yaw=0,dragX=null
+let exploring=false,yaw=0,dragX=null,pendingStart=null
 $('#look').onclick=()=>{
  exploring=!exploring;dragX=null;down=false
  body.classList.toggle('explore',exploring)
  $('#look').setAttribute('aria-pressed',exploring)
 }
 addEventListener('pointerdown',e=>{
- if(e.target.closest('nav,dialog'))return
+ if(!e.isPrimary||e.target.closest('nav,dialog'))return
  if(document.activeElement instanceof HTMLButtonElement)document.activeElement.blur()
  if(exploring){dragX=e.clientX;return}
+ // Non-mouse input grants media activation on release.
+ if(!active && e.pointerType!=='mouse'){
+   pendingStart={id:e.pointerId,x:e.clientX,y:e.clientY}
+   return
+ }
  if(active){tx=e.clientX/W;ty=e.clientY/H;lastMove=performance.now()}
  down=true;travel=0;begin()
  stroke.length=0;gesture(e.clientX/W,e.clientY/H,performance.now())
 })
-for(let event of ['pointerup','pointercancel'])addEventListener(event,()=>{down=false;dragX=null})
+for(let event of ['pointerup','pointercancel'])addEventListener(event,e=>{
+ if(!e.isPrimary)return
+ down=false;dragX=null
+ if(!pendingStart||pendingStart.id!==e.pointerId)return
+ const start=pendingStart
+ pendingStart=null
+ if(event==='pointercancel'||exploring||active||help.open)return
+ begin()
+ if(Math.hypot(start.x-e.clientX,start.y-e.clientY)>.06*S){
+   tx=clamp(e.clientX/W);ty=clamp(e.clientY/H)
+   if(start.y-e.clientY>.12*S){lift=1;wave=0}
+ }
+})
 addEventListener('pointermove',e=>{
  if(exploring){
    if(dragX!==null){yaw+=(dragX-e.clientX)*2.1/H;dragX=e.clientX}
@@ -167,7 +184,7 @@ function draw(now){
  let X=x*W,Y=y*H,ax=.5*W,ay=.737*H
  let power=(.92+.31*energy+.28*glint+.39*peak+.115*pulse)*clamp((48-m)/4)
  let rootX=.5+(x-.5)*.86,rootY=.59* (1-rise)+rise*(.19+.55*y)
- rootY=Math.min(rootY,.58)
+ rootY=Math.min(rootY,.58-.115*rise)
  if(scene)scene(skyTime,active?rootX:.6,active?rootY:.47,active?power*(.09+.91*clamp(m/.85)):.18,active?rise:1,energy+peak*.45,flash,wave,lift,wind,boltX,yaw,x,y,exploring)
  ctx.clearRect(0,0,W,H)
  if(exploring){trail.length=0;requestAnimationFrame(draw);return}
@@ -191,7 +208,7 @@ function draw(now){
    let d=S*i*.00155
    ctx.strokeStyle='rgba(197,255,215,'+((active?.18:.09)*(.7+.45*sin(i*3+t)))+')';ctx.lineWidth=1
    ctx.beginPath();ctx.moveTo(ax+d,ay)
-   ctx.bezierCurveTo(ax+d+S*(.14+.04*sin(i*13+t)),ay-S*.04,endX-S*.14+d*.8+S*.023*sin(i*4-t),endY+S*.08,endX+d*.22,endY)
+   ctx.bezierCurveTo(ax+d+S*(.14+.04*sin(i*13+t)),ay-S*.04,endX-S*.13+d*.8+S*.023*sin(i*4-t),endY+S*.08,endX+d*.22,endY)
    if(active)ctx.quadraticCurveTo((X+endX)/2+d,(Y+endY)/2,X,Y)
    ctx.stroke()
  }

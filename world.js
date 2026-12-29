@@ -80,13 +80,15 @@ function worldPass(g,program,lite){
    float r=length(P.xz);
    vec2 uv=vec2(P.x+P.z*.64,P.y*.89+P.z*.32);
    float crags=fbm(uv*51.);
-   float snow=smoothstep(.38,.72,normal.y+.54*(crags-.55)+.32*(P.y-.63));
+   float gullies=fbm(vec2(uv.x*21.,uv.y*6.)+.8*crags);
+   float windward=dot(normal.xz,vec2(.69,-.3));
+   float snow=smoothstep(.53,.74,normal.y+.42*(crags-.55)+.54*(gullies-.45)+.26*(P.y-.72)-.13*windward);
    float light=clamp(dot(normal,normalize(vec3(.84,.39,-.37)))+.24,0.,1.);
-   vec3 ice=mix(vec3(.11,.175,.267),vec3(.54,.68,.88),light*light);
+   vec3 ice=mix(vec3(.14,.20,.30),vec3(.64,.76,.95),light*light);
    vec3 rock=mix(vec3(.018,.035,.073),vec3(.13,.21,.30),light*crags);
    vec3 c=mix(rock,ice,snow*smoothstep(.13,.61,P.y))*(.53+.84*crags);
    float fog=smoothstep(3.,14.,r);
-   c=mix(c,vec3(.115,.22,.34),fog*.75);
+   c=mix(c,vec3(.15,.25,.38),fog*.90);
    color=vec4(c,1.);
  }`)
  // A thin, uneven shoreline of camera-facing spruce trees. Each silhouette is
@@ -100,23 +102,64 @@ function worldPass(g,program,lite){
    seed=rnd(id+500.);
    bank=pow(.5+.5*cos(theta*5.+2.66),4.);
    float radius=3.0-.95*bank-.23*seed;
-   float height=.022+(.05+.23*bank)*pow(seed,3.);
+   float height=.016+(.041+.161*bank)*pow(seed,3.);
    float base=.015+.024*bank+.014*sin(theta*11.);
    vec2 corner=vec2((gl_VertexID==0)?-1.:gl_VertexID==1?1.:0.,gl_VertexID==2?1.:0.);
    local=corner;
-   float x=radius*sin(theta-a.y)+corner.x*.23*height,z=radius*cos(theta-a.y);
+   float x=radius*sin(theta-a.y)+corner.x*.195*height,z=radius*cos(theta-a.y);
    float y=mix(-.012,base+height,corner.y);
    gl_Position=vec4(x*2./a.x,2.*y-.28*z,z*.99-.35,z);
  }`,noise+`
  in vec2 local;flat in float seed;flat in float bank;out vec4 color;
  void main(){
    float y=local.y;
-   float branch=fract(y*8.+seed*11.);
-   float width=(1.-y)*(.5+.44*(1.-branch)+.19*hash(floor(gl_FragCoord.xy)));
+   float branch=fract(y*(8.+4.*seed)+seed*11.-abs(local.x)*1.4);
+   float width=(1.-y)*(.39+.48*(1.-branch)+.30*hash(floor(gl_FragCoord.xy)));
    if(abs(local.x)>width && y>.22)discard;
    vec3 c=vec3(.009,.026,.045)+vec3(.022,.049,.064)*(1.-seed);
-   c+=vec3(.075,.12,.18)*max(0.,local.x)*smoothstep(.1,.6,branch);
+   c+=vec3(.12,.18,.24)*max(0.,local.x)*smoothstep(.41,.85,branch)*(.25+.75*seed);
    color=vec4(c,1.);
+ }`)
+ // Reuse the area below the horizon of the static cache for nearby snow rocks.
+ // Screen-space bounds restrict intersections to the projected footprint.
+ const shore=program(`
+ out vec2 st;flat out float key;
+ float rnd(float i){return fract(sin(i*49.73)*1601.37);}
+ void main(){
+   float id=float(gl_InstanceID);
+   key=id+1.;
+   float group=floor(id/12.);
+   float i=mod(id,12.);
+   float theta=(group<.5?-.661:group<1.5?.723:1.51*group-1.14)+.32*(rnd(id+43.)-.5);
+   float ang=theta-a.y;
+   float slope=tan(ang);
+   float rad=(.073+.085*rnd(key*3.1))*(i<4.?1.:.54);
+   float base=.976-.046*rnd(key*7.)+.031*sin(theta*12.)+.03*i/12.;
+   float h=rad*(.52+.32*rnd(key));
+   vec2 corner=vec2(gl_VertexID%2,gl_VertexID/2)*2.-1.;
+   float vertical=corner.y>0.?1.:-max(1.,(1.01-base)/h);
+   vec2 uv=vec2(.5+(slope+corner.x*rad)/a.x,base-vertical*h);
+   st=vec2(corner.x,vertical);
+   gl_Position=vec4(uv.x*2.-1.,1.-2.*uv.y,cos(ang)<0.?2.:0.,1.);
+ }`,noise+`
+ in vec2 st;flat in float key;out vec4 color;
+ void main(){
+   vec2 q=st;
+   q.y+=q.x*.28*sin(key*41.);
+   q.y=max(-.24,q.y);
+   vec2 point=q*2.1+key*7.;
+   float rough=n(point)*.21+n(point*3.)*.082+n(point*15.)*.04;
+   float d=pow(abs(q.x),2.65)+pow(abs(q.y),2.95);
+   if(d>.58+rough)discard;
+   float granite=fbm(point*6.);
+   float z=sqrt(max(.0,.82+rough-d));
+   vec3 N=normalize(vec3(q.x,q.y*1.36,z)+vec3(granite-.5,rough-.12,0.)*.78);
+   float snow=smoothstep(.13,.19,N.y+.49*(granite-.5)+.16*sin(5.*q.x+key));
+   float light=max(0.,dot(N,normalize(vec3(.62,.68,-.29))));
+   vec3 rock=vec3(.032,.055,.085)*(.32+granite)*(1.+light);
+   vec3 cap=mix(vec3(.084,.136,.23),vec3(.43,.58,.73),light)*(.66+.51*granite);
+   vec3 c=mix(rock,cap,snow);
+   color=vec4(c*smoothstep(-1.25,.04,st.y),1.);
  }`)
  const fb=g.createFramebuffer(),depth=g.createRenderbuffer()
  let w=0,h=0,yaw
@@ -139,6 +182,7 @@ function worldPass(g,program,lite){
    g.enable(g.DEPTH_TEST);setup(land);g.bindVertexArray(vao)
    g.drawElements(g.TRIANGLES,count,g.UNSIGNED_INT,0)
    g.bindVertexArray(null);setup(forest);g.drawArraysInstanced(g.TRIANGLES,0,3,4900);g.disable(g.DEPTH_TEST)
+   setup(shore);g.drawArraysInstanced(g.TRIANGLE_STRIP,0,4,60)
    g.bindFramebuffer(g.FRAMEBUFFER,null)
  }
 }

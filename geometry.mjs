@@ -20,6 +20,25 @@ export function mountains(lite){
    const height=scale*valley*(.15+h*.82)-.065
    pos.setXYZ(i,x,height,z)
  }
+ // Thermal erosion. Each step transfers loose material to the steepest
+ // neighbour above the angle of repose, conserving the total height.
+ const delta=new Float32Array(pos.count), stride=n+1, talus=28/n*.84
+ const offsets=[-1,1,-stride,stride]
+ for(let k=0;k<5;k++){
+   delta.fill(0)
+   for(let j=1;j<n;j++)for(let i=1;i<n;i++){
+     const idx=j*stride+i,h=pos.getY(idx)
+     if(h<0)continue
+     let drop=talus,to=idx
+     for(let s=0;s<4;s++){
+       const other=idx+offsets[s],diff=h-pos.getY(other)
+       if(diff>drop){drop=diff;to=other}
+     }
+     const transfer=.2*(drop-talus)
+     delta[idx]-=transfer;delta[to]+=transfer
+   }
+   for(let j=0;j<pos.count;j++)pos.setY(j,pos.getY(j)+delta[j])
+ }
  mesh.computeVertexNormals()
  return mesh
 }
