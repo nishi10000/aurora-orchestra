@@ -19,11 +19,23 @@ body.quiet nav:not(:hover){opacity:.18}
 aside{position:fixed;bottom:7%;text-align:center;width:100%;font:13px "Hiragino Mincho ProN",serif;letter-spacing:.14em;opacity:0;pointer-events:none;text-shadow:0 1px 6px #00182e}
 .play aside{animation:hint 6s both}
 @keyframes hint{0%,22%,100%{opacity:0}38%,80%{opacity:.94}}
+#how{font:20px Georgia}
+dialog{color:#fff;border:1px solid #bfe8ff44;background:#031329ed;border-radius:18px;padding:0;width:min(90vw,380px);box-shadow:0 18px 80px #00102399}
+dialog::backdrop{background:#01102260;backdrop-filter:blur(5px)}
+article{padding:28px;line-height:1.8;font-size:14px}
+h2{margin:0 0 12px;font-weight:400;letter-spacing:.2em}
+dl{display:grid;grid-template-columns:5em auto;margin:16px 0}
+dt{color:#ffe1a4}dd{margin:0}
+form button{border:1px solid #aee1ee77;width:100%;border-radius:28px;letter-spacing:.14em}
 </style>
 <canvas id="lake"></canvas><canvas id="air"></canvas>
 <main><header><small>I　 ──　 AWAKENING</small><h1>Aurora Orchestra</h1><p>オーロラオーケストラ</p></header>
 <footer><svg width="30" height="35" viewBox="0 0 30 35" stroke="#ffe9bb" fill="none"><path d="M6 15L15 6L24 15M10 21L15 16L20 21"/></svg><span>タップ、または上にスワイプ</span></footer></main>
-<aside>湖の光が脈打つたびに、タクトを振る</aside><nav><button aria-label="音声の切り替え" id="sound"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.4"><path d="M3 9H7L12 5V19L7 15H3Z"/><path id="wave" d="M15 8Q19 12 15 16M18 5Q25 12 18 19"/><path id="muted" d="M16 9L22 15M16 15L22 9"/></svg></button>
+<aside>湖の光が脈打つたびに、タクトを振る</aside><nav><button id="how" aria-label="指揮のしかた" title="指揮のしかた">?</button><button aria-label="音声の切り替え" id="sound"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.4"><path d="M3 9H7L12 5V19L7 15H3Z"/><path id="wave" d="M15 8Q19 12 15 16M18 5Q25 12 18 19"/><path id="muted" d="M16 9L22 15M16 15L22 9"/></svg></button>
 <button aria-label="全画面表示" id="full"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" fill="none"><path d="M4 10V4H10M14 4H20V10M20 14V20H14M10 20H4V14"/></svg></button></nav>
+<dialog id="guide" aria-labelledby="guideTitle"><article><h2 id="guideTitle">指揮のしかた</h2>
+湖の光に合わせて、マウスを動かすか指でスワイプ。拍に合うと金色の光が弾けます。
+<dl><dt>↑ 振り上げ</dt><dd>光の波を空に送る</dd><dt>↓ 振り下げ</dt><dd>素早く振って稲妻を呼ぶ</dd><dt>↔ 横振り</dt><dd>風を起こして雲と雪を動かす</dd><dt>◯ 円描き</dt><dd>雪を渦巻かせる</dd><dt>✧ 連続共鳴</dt><dd>3回ごとに流星が降る</dd></dl>
+<form method="dialog"><button>湖に戻る</button></form></article></dialog>
 <audio src="awakening.mp3" preload="auto"></audio>
-<script src="scene.js"></script><script src="game.js"></script></html>
+<script src="scene.js?v=2"></script><script src="game.js?v=2"></script></html>
