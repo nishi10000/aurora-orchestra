@@ -13,6 +13,8 @@ const guide=$('#guide'),endButton=$('#end'),listen=$('#listen')
 let ac,orchestra,ready=false,muted=false,starting=false,mode='idle'
 let tape=[],phrase,origin=0,cursor=0,elapsed=0,previous=null
 let timer,scheduled=0
+const accents=[],waves=new Float32Array(16)
+let hue=0,palette=0
 function queueReplay(){
  const now=ac.currentTime-origin
  while(scheduled<tape.length&&tape[scheduled].time<=now+.45){
@@ -31,21 +33,26 @@ function controls(){
  $('#look').setAttribute('aria-pressed',exploring)
  body.classList.toggle('explore',exploring)
  $('#look').hidden=!scene||mode==='replay'
- $('footer span').textContent=tape.length?'タップで新しく演奏':'タップ、または上にスワイプして演奏'
+ $('footer span').textContent=tape.length?'タップで新しく演奏':'好きなところをタップして演奏'
 }
 function apply(event){
  tx=event.x;ty=event.y
  lastMove=event.time
- energy=Math.min(1,energy+.18+.35*event.size)
+ if(event.full||event.tap||event.circle||!accents.length||event.time-accents[0].time>.38){
+   accents.unshift(event)
+   if(accents.length>4)accents.pop()
+ }
+ palette=event.hue
+ energy=Math.min(1,energy+(event.full?.88:.36)+.24*event.size)
  lift=Math.max(lift,1-event.y)
  wind=event.wind
  if(event.circle)wind=event.circle
 }
-function conduct(nx,ny,size,speed,circle=0){
+function conduct(nx,ny,size,speed,circle=0,tap=true){
  if(mode!=='live')return
  const time=Math.max(0,ac.currentTime-origin)
- if(tape.length&&time-tape.at(-1).time<.09&&!circle)return
- const event=compose({time,x:nx,y:ny,size,speed,circle,wind:clamp(.5+nx-tx)*2-1,first:!tape.length},phrase)
+ if(tape.length&&time-tape.at(-1).time<(tap?.046:.095)&&!circle)return
+ const event=compose({time,tap,x:nx,y:ny,size,speed,circle,wind:clamp(.5+nx-tx)*2-1,first:!tape.length},phrase)
  tape.push(event);orchestra.play(event,origin);apply(event)
 }
 async function start(nx,ny,replay=false,force=.62){
@@ -59,13 +66,13 @@ async function start(nx,ny,replay=false,force=.62){
    await Promise.all([ac.resume(),orchestra.ready])
    orchestra.volume.gain.value=muted?0:1
    ready=true;mode=replay?'replay':'live'
-   cursor=elapsed=energy=wind=lift=0;lastMove=-10;previous=null;path.length=0
+   accents.length=0;response=breeze=exposure=updraft=hue=palette=0;cursor=elapsed=energy=wind=lift=0;lastMove=-10;previous=null;path.length=0
    x=.72;y=.805;tx=x;ty=y;exploring=false
    origin=ac.currentTime+.018
    if(replay){
      scheduled=0;queueReplay();timer=setInterval(queueReplay,60)
    }else{
-     tape=[];phrase={chord:0,since:0,bass:-5,lastWide:-5}
+     tape=[];phrase={chord:0,since:-10,turn:0,index:0,last:-10,flourish:-10}
      conduct(nx,ny,force,.21)
      previous={x:nx,y:ny,t:ac.currentTime,distance:0}
    }
@@ -87,7 +94,7 @@ function motion(nx,ny){
  const now=ac.currentTime
  if(!previous||now-previous.t>.44){
    path.length=0;previous={x:nx,y:ny,t:now,distance:0}
-   if(now-origin-lastMove>.55)conduct(nx,ny,.32,.2)
+   if(now-origin-lastMove>.55)conduct(nx,ny,.32,.2,0,false)
  }
  const step=Math.hypot((nx-previous.x)*W,(ny-previous.y)*H)/S
  if(step<.005)return
@@ -108,7 +115,7 @@ function motion(nx,ny){
  }
  const gap=now-origin-tape.at(-1).time
  if(circle||(distance>.32&&gap>.14)||(distance>.075&&gap>.54-.36*velocity)){
-   conduct(nx,ny,clamp(distance*1.82),velocity,circle)
+   conduct(nx,ny,clamp(distance*1.82),velocity,circle,false)
    previous.distance=0
  }
  tx=nx;ty=ny;lastMove=now-origin
@@ -151,7 +158,7 @@ addEventListener('pointermove',e=>{
    if(dragX!==null){yaw+=(dragX-e.clientX)*2.1/H;dragX=e.clientX}
    return
  }
- if(e.target.closest('nav,dialog')||mode!=='live'||(!down&&e.pointerType!=='mouse'))return
+ if(e.target.closest('nav,dialog')||mode!=='live'||!down)return
  motion(clamp(e.clientX/W),clamp(e.clientY/H))
 })
 addEventListener('keydown',e=>{
@@ -164,6 +171,35 @@ addEventListener('keydown',e=>{
 })
 controls()
 let last=performance.now(),response=0,breeze=0,exposure=0,updraft=0
+// The trail belongs to the distant sky. No point light follows the baton.
+function nightSky(){
+ ctx.save()
+ ctx.globalCompositeOperation='lighter'
+ for(const e of accents){
+   const age=elapsed-e.time
+   if(!e.full)continue
+   const count=e.first||e.circle?4:2
+   for(let i=0;i<count;i++){
+     const u=(age-.28-i*.38)/(.91+.1*i)
+     if(u<0||u>1)continue
+     const k=(e.variant*17+i*7)%11/11
+     const side=e.x>.5?1:-1
+     const X=(.35+.42*k+side*.26*(.45-u))*W
+     const Y=(.036+.075*((i+e.variant)%3)+u*.19)*H
+     const dx=side*S*.22,dy=-.081*S
+     const grad=ctx.createLinearGradient(X,Y,X+dx,Y+dy)
+     grad.addColorStop(0,'#fff7d6');grad.addColorStop(.18,'#8fc5e0a6');grad.addColorStop(1,'#609ce000')
+     ctx.globalAlpha=Math.sin(pi*u)*.8
+     ctx.strokeStyle=grad;ctx.lineWidth=i? .9:1.4
+     ctx.beginPath();ctx.moveTo(X,Y);ctx.lineTo(X+dx,Y+dy);ctx.stroke()
+     const head=ctx.createRadialGradient(X,Y,0,X,Y,8)
+     head.addColorStop(0,'#ffffff');head.addColorStop(.18,'#d5eeff8a');head.addColorStop(1,'#8cbbff00')
+     ctx.fillStyle=head;ctx.fillRect(X-8,Y-8,16,16)
+   }
+ }
+ ctx.restore()
+}
+
 function draw(now){
  const dt=Math.max(0,Math.min(.18,(now-last)/1000));last=now
  if(guide.open){requestAnimationFrame(draw);return}
@@ -174,23 +210,30 @@ function draw(now){
    if(elapsed>tape.at(-1).time+5.5)finish()
  }
  const ease=rate=>1-Math.exp(-dt*rate)
- energy*=Math.exp(-dt*.76);lift*=Math.exp(-dt*1.05);wind*=Math.exp(-dt*.95)
+ energy*=Math.exp(-dt*.53);lift*=Math.exp(-dt*1.05);wind*=Math.exp(-dt*.95)
  response+=(energy-response)*ease(3.25)
  updraft+=(lift-updraft)*ease(2.6)
  breeze+=(wind-breeze)*ease(1.65)
- const idle=elapsed-lastMove>1.26
+ hue+=(palette-hue)*ease(1.6)
+ waves.fill(0)
+ accents.forEach((e,i)=>{
+   const age=elapsed-e.time
+   waves.set([age,e.x,e.hue,(e.full?1.06:.53)*(1-smooth(2.1,4.1,age))],4*i)
+ })
+ const idle=elapsed-lastMove>.92
  body.classList.toggle('quiet',active&&idle)
- const rest=mode==='idle'||idle
+ const rest=mode==='idle'||idle||(!down&&elapsed-lastMove>.45)
  const follow=ease(rest?2.75:15)
  x+=((mode==='idle'?.72:rest?.78:tx)-x)*follow
  y+=((mode==='idle'?.805:rest?1.09:ty)-y)*follow
  const age=active?elapsed:-4
- const tilt=smooth(.12,3.7,age)*(1-smooth(4,8.5,age))
+ const tilt=.82*smooth(.12,3.7,age)*(1-smooth(4,8.5,age))+.16*response
  const opening=smooth(0,.3,age)*(1-smooth(.55,3.55,age))
- exposure+=((active?.34+.95*response+.32*updraft:0)-exposure)*ease(2.5)
- const power=active?exposure+.97*opening:0
- if(scene)scene(elapsed,power,response,0,updraft,breeze,.5,yaw,x,y,exploring||y>1.02,age,1-response,tilt)
+ exposure+=((active?.62+.79*response+.20*updraft:0)-exposure)*ease(2.5)
+ const power=active?exposure+.51*opening:0
+ if(scene)scene(elapsed,power,response,0,updraft,breeze,.5,yaw,x,y,exploring||y>1.02,age,1-response,tilt,waves,hue)
  ctx.clearRect(0,0,W,H)
+ if(active&&!exploring)nightSky()
  if(!scene&&active){
    ctx.globalAlpha=clamp(power)
    for(let i=0;i<360;i++){
