@@ -22,6 +22,7 @@ function queueReplay(){
    if(event.time>=now-.09)orchestra.play(event,origin)
  }
 }
+let pitch=0,pass=-30,until=-1,dragY=0,manual=0
 let down=false,exploring=false,yaw=0,dragX=null,pending=null
 let x=.72,y=.805,tx=x,ty=y,lastMove=-10,energy=0,lift=0,wind=0
 const smooth=(lo,hi,t)=>{const u=clamp((t-lo)/(hi-lo));return u*u*(3-2*u)}
@@ -36,6 +37,9 @@ function controls(){
  $('footer span').textContent=tape.length?'タップで新しく演奏':'好きなところをタップして演奏'
 }
 function apply(event){
+ if(event.encounter)pass=event.time
+ if(event.dive)until=pass+8.9
+ else if(event.y<.42)until=-1
  tx=event.x;ty=event.y
  lastMove=event.time
  if(event.full||event.tap||event.circle||!accents.length||event.time-accents[0].time>.38){
@@ -67,6 +71,7 @@ async function start(nx,ny,replay=false,force=.62){
    orchestra.volume.gain.value=muted?0:1
    ready=true;mode=replay?'replay':'live'
    accents.length=0;response=breeze=exposure=updraft=hue=palette=0;cursor=elapsed=energy=wind=lift=0;lastMove=-10;previous=null;path.length=0
+   pitch=manual=0;pass=-30;until=-1
    x=.72;y=.805;tx=x;ty=y;exploring=false
    origin=ac.currentTime+.018
    if(replay){
@@ -86,6 +91,7 @@ function finish(){
  if(mode==='idle')return
  clearInterval(timer)
  orchestra.silence()
+ pitch=manual=0;until=-1;pass=-30
  mode='idle';down=false;pending=null;previous=null;exploring=false
  body.classList.remove('quiet')
  controls()
@@ -131,11 +137,11 @@ $('#sound').onclick=()=>{
 }
 $('#full').onclick=()=>document.fullscreenElement?document.exitFullscreen():body.requestFullscreen()
 if(!document.fullscreenEnabled)$('#full').hidden=true
-$('#look').onclick=()=>{exploring=!exploring;dragX=null;down=false;previous=null;controls()}
+$('#look').onclick=()=>{manual=pitch;exploring=!exploring;dragX=null;down=false;previous=null;controls()}
 addEventListener('pointerdown',e=>{
  if(!e.isPrimary||guide.open||e.target.closest('nav,dialog')||mode==='replay')return
  document.activeElement?.blur()
- if(exploring){dragX=e.clientX;return}
+ if(exploring){dragY=e.clientY;dragX=e.clientX;return}
  const nx=e.clientX/W,ny=e.clientY/H
  if(mode==='idle'&&e.pointerType!=='mouse'){pending={id:e.pointerId,x:nx,y:ny};return}
  down=true
@@ -155,7 +161,7 @@ for(const type of ['pointerup','pointercancel'])addEventListener(type,e=>{
 addEventListener('pointermove',e=>{
  if(!e.isPrimary||guide.open||mode==='replay')return
  if(exploring){
-   if(dragX!==null){yaw+=(dragX-e.clientX)*2.1/H;dragX=e.clientX}
+   if(dragX!==null){manual=1.43*clamp(manual/1.43+(dragY-e.clientY)/H);dragY=e.clientY;yaw+=(dragX-e.clientX)*2.1/H;dragX=e.clientX}
    return
  }
  if(e.target.closest('nav,dialog')||mode!=='live'||!down)return
@@ -207,7 +213,7 @@ function draw(now){
  if(active)elapsed=Math.max(0,ac.currentTime-origin)
  if(mode==='replay'){
    while(cursor<tape.length&&tape[cursor].time<=elapsed)apply(tape[cursor++])
-   if(elapsed>tape.at(-1).time+5.5)finish()
+   if(elapsed>tape.at(-1).time+5.5&&elapsed>until+1.3)finish()
  }
  const ease=rate=>1-Math.exp(-dt*rate)
  energy*=Math.exp(-dt*.53);lift*=Math.exp(-dt*1.05);wind*=Math.exp(-dt*.95)
@@ -227,13 +233,16 @@ function draw(now){
  x+=((mode==='idle'?.72:rest?.78:tx)-x)*follow
  y+=((mode==='idle'?.805:rest?1.09:ty)-y)*follow
  const age=active?elapsed:-4
- const tilt=.82*smooth(.12,3.7,age)*(1-smooth(4,8.5,age))+.16*response
+ const passage=elapsed-pass
+ const target=exploring?manual:active&&elapsed<until?1.39*smooth(.19,1.84,passage):0
+ pitch+=(target-pitch)*ease(2.95)
+ const tilt=(1-smooth(0,.6,pitch))*(.82*smooth(.12,3.7,age)*(1-smooth(4,8.5,age))+.16*response)
  const opening=smooth(0,.3,age)*(1-smooth(.55,3.55,age))
  exposure+=((active?.62+.79*response+.20*updraft:0)-exposure)*ease(2.5)
  const power=active?exposure+.51*opening:0
- if(scene)scene(elapsed,power,response,0,updraft,breeze,.5,yaw,x,y,exploring||y>1.02,age,1-response,tilt,waves,hue)
+ if(scene)scene(elapsed,power,response,0,updraft,breeze,.5,yaw,x,y,exploring||y>1.02,age,1-response,tilt,waves,hue,pitch,passage)
  ctx.clearRect(0,0,W,H)
- if(active&&!exploring)nightSky()
+ if(active&&!exploring&&pitch<.09)nightSky()
  if(!scene&&active){
    ctx.globalAlpha=clamp(power)
    for(let i=0;i<360;i++){

@@ -143,7 +143,21 @@ function makeScene(canvas,lite){
  }`)
  const composite=program(`out vec2 uv;void main(){
  vec2 v=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(v*2.-1.,0.,1.);uv=vec2(v.x,1.-v.y);}`,`
- in vec2 uv;uniform sampler2D sky,field,mist;uniform vec2 view;out vec4 color;
+ in vec2 uv;uniform sampler2D sky,field,mist,deep;
+ uniform vec2 dive;
+ float rand2(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711,.005837))));}
+ float bubbles(vec2 q){
+   vec2 cell=floor(q);
+   float r=rand2(cell);
+   float d=length(fract(q)-.25-.5*vec2(rand2(cell+4.),rand2(cell-3.)));
+   return smoothstep(.86,1.,r)*exp(-abs(d-.036)*61.);
+ }
+ float seam(vec2 q){
+   float x=q.x+.16*sin(q.y*2.)+.038*sin(q.y*8.)+.009*sin(q.y*29.)+.002*sin(q.y*119.);
+   float d=abs(fract(x*.28)-.5);
+   return exp(-d/max(.00042,fwidth(x)*.18));
+ }
+ uniform vec2 view;out vec4 color;
  // Finite-depth capillary wave train plus an expanding impulse at the conductor's cue.
  vec2 lakeSlope(vec2 p,float t){
    vec2 q=vec2((p.x-.5)*view.x,1.)/(.055+p.y-.64);
@@ -172,16 +186,20 @@ function makeScene(canvas,lite){
  }
  void main(){
    // Reproject a pitched viewing ray into the overscan above the cached skyline.
-   float tilt=.107*cue.z;
+   float tilt=.107*cue.z-dive.x;
    float focal=1.+.111*cue.z;
    float vy=.64-uv.y, depth=focal*cos(tilt)-vy*sin(tilt);
-   vec2 p=vec2(.5+(uv.x-.5)/depth,.64-(vy*cos(tilt)+focal*sin(tilt))/depth);
-   float t=a.x,w=p.y-.64;
+   vec3 ray=normalize(vec3((uv.x-.5)*view.x,depth,vy*cos(tilt)+focal*sin(tilt)));
+   float incidence=max(0.,-ray.z);
+   vec2 q=ray.xy/max(.06,incidence)*1.65;
+   float w=clamp(-ray.z/max(.001,ray.y),-.85,.81);
+   vec2 p=vec2(.5+(uv.x-.5)/max(.7,depth),.64+w);
+   float t=a.x;
    vec2 l=p;
    float glint=0.;
    if(w>0.){
      vec2 slope=lakeSlope(p,t);
-     float amp=(.0046+.0033*abs(weather.z)+.001*b.y)*(1.-.93*cue.y);
+     float amp=(1.-smoothstep(.07,.29,w))*(.0046+.0033*abs(weather.z)+.001*b.y)*(1.-.93*cue.y);
      float capillary=sin(w*1300.+8.*slope.x+t*1.8)+.52*sin(w*2133.+17.*p.x-t);
      l.y=.64-w+amp*(slope.y*(.17+5.5*w)+capillary*w*2.9);
      l.x+=amp*slope.x*(.15+2.1*w)/view.x;
@@ -209,24 +227,25 @@ function makeScene(canvas,lite){
    c=mix(c,c*(1.-air.a)+air.rgb+air.a*haze*.44,skyMask);
    c+=vec3(.38,.47,.75)*b.w*exp(-9.*abs(l.x-weather.w)-6.*abs(l.y-.4));
    if(w>0.){
-     float fresnel=.87-1.12*w+.13*glint;
-     c=c*fresnel+vec3(.002,.014,.024);
-     c+=vec3(.009,.035,.043)*smoothstep(.64,1.,glint);
-   }
-   // Amber windows dotted along a single bay, mirrored by the lake.
-   float bearing=atan((l.x-.5)*view.x)+view.y;
-   if(abs(l.y-.633)<.12)for(int j=0;j<7;j++){
-     float i=float(j),angle=bearing+.53+.08*sin(i*4.3);
-     float dx=atan(sin(angle),cos(angle));
-     float dy=l.y-.633+.004*sin(i*7.6);
-     float d=length(vec2(dx,dy*(w>0.?.44:1.)));
-     c+=vec3(1.,.49,.12)*(.97*exp(-d*560.)+.14*exp(-d*75.))*(w>0.?.68+.27*glint:1.);
+     float nearIce=smoothstep(.09,.32,incidence);
+     float angle=smoothstep(.31,.72,incidence);
+     vec3 abyss=mix(vec3(.003,.026,.054),vec3(.012,.104,.127),.45+.24*sin(q.x*1.7+t*.16)+.17*sin(q.y*2.4));
+     if(dive.y>=0.&&dive.y<14.){
+       vec4 animal=texture(deep,vec2(uv.x,1.-uv.y)+.00067*sin(q*54.));
+       float visible=smoothstep(.1,1.8,dive.y)*(1.-smoothstep(10.,14.,dive.y));
+       abyss+=animal.rgb*visible;
+     }
+     vec2 reflected=vec2(.5+.32*sin(q.x*.65),.27+.17*sin(q.y*.91+q.x*.4));
+     vec3 sheen=sampleLight(reflected,2.)*.28+sampleLight(reflected,5.)*.15;
+     c=mix(c*(.85-.68*incidence+.07*glint),sheen,angle)+abyss*nearIce;
+     if(nearIce>0.){
+       float fissures=seam(q+vec2(.3,1.))+.63*seam(mat2(.51,.86,-.86,.51)*q-1.);
+       float glimmer=exp(-2.4*max(0.,waves[0].x))*waves[0].w*exp(-6.*abs(uv.x-waves[0].y));
+       float gas=bubbles(q*12.)+.72*bubbles(q*23.+3.);
+       c+=vec3(.52,.76,.87)*nearIce*(.25+.19*a.w)*(.58*fissures+gas*(1.+5.*glimmer));
+     }
    }
    c*=1.-.66*dot(uv-.5,uv-.5);
-   if(p.y>.70){
-     vec4 rock=texture(sky,vec2(p.x,(1.-p.y)/1.22));
-     c=mix(c,rock.rgb*(1.+.82*sampleLight(vec2(l.x,.22),6.)),rock.a);
-   }
    color=vec4(grade(c),1.);
  }`)
  function texture(unit){
@@ -237,11 +256,13 @@ function makeScene(canvas,lite){
  const sky=texture(0),field=texture(1),fb=g.createFramebuffer()
  const renderAir=atmosphere(g,program,lite)
  const hdr=!!g.getExtension('EXT_color_buffer_float')
+ const swim=whalePass(g,program,lite)
  const renderWorld=worldPass(g,program,lite)
  let W,H
  g.useProgram(composite);g.uniform1i(g.getUniformLocation(composite,'field'),1);g.uniform1i(g.getUniformLocation(composite,'mist'),2)
+ g.uniform1i(g.getUniformLocation(composite,'deep'),3)
  g.blendFunc(g.ONE,g.ONE)
- return (time,power,level,flash,lift,wind,boltX,yaw,tipX,tipY,exploring,age,calm,tilt,waves,hue)=>{
+ return (time,power,level,flash,lift,wind,boltX,yaw,tipX,tipY,exploring,age,calm,tilt,waves,hue,pitch,passage)=>{
 
    if(W!==canvas.width||H!==canvas.height){
      W=canvas.width;H=canvas.height;g.viewport(0,0,W,H)
@@ -250,6 +271,7 @@ function makeScene(canvas,lite){
      g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR)
      g.bindFramebuffer(g.FRAMEBUFFER,fb);g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,field,0)
    }
+   swim(W,H,passage,pitch-.107*tilt)
    renderWorld(sky,W,H,yaw)
    function set(p){
      g.useProgram(p)
@@ -264,7 +286,7 @@ function makeScene(canvas,lite){
    g.drawArraysInstanced(g.TRIANGLE_STRIP,0,8194,3)
    g.bindFramebuffer(g.FRAMEBUFFER,null);g.disable(g.BLEND)
    g.activeTexture(g.TEXTURE1);g.bindTexture(g.TEXTURE_2D,field);g.generateMipmap(g.TEXTURE_2D)
-   g.viewport(0,0,W,H);set(composite);g.uniform2f(g.getUniformLocation(composite,"view"),W/H,yaw);g.drawArrays(g.TRIANGLES,0,3)
+   g.viewport(0,0,W,H);set(composite);g.uniform4fv(g.getUniformLocation(composite,"waves[0]"),waves);g.uniform2f(g.getUniformLocation(composite,"dive"),pitch,passage);g.uniform2f(g.getUniformLocation(composite,"view"),W/H,yaw);g.drawArrays(g.TRIANGLES,0,3)
    if(!exploring){
      g.useProgram(baton);g.uniform4f(g.getUniformLocation(baton,'a'),tipX,tipY,W/H,power)
      g.drawArraysInstanced(g.TRIANGLE_STRIP,0,50,65)

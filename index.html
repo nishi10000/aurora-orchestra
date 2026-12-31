@@ -1,6 +1,6 @@
 <!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2040%2040%22%3E%3Crect%20width%3D%2240%22%20height%3D%2240%22%20rx%3D%2210%22%20fill%3D%22%23061631%22/%3E%3Cpath%20d%3D%22M3%2028Q9%208%2018%2016T37%207Q29%2032%2019%2023T3%2028%22%20fill%3D%22%2384f9d8%22/%3E%3Cpath%20d%3D%22M14%2024L30%2034%22%20stroke%3D%22%23ffd891%22%20stroke-width%3D%222%22/%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2224%22%20r%3D%222%22%20fill%3D%22white%22/%3E%3C/svg%3E">
-<title>Aurora Orchestra — II. Radiance · V8</title>
+<title>Aurora Orchestra — III. Fjord · V9</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#010917;color:#fff;height:100dvh;overflow:hidden;user-select:none;font-family:Georgia,"Hiragino Mincho ProN",serif;touch-action:none}
 canvas,main{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
@@ -31,15 +31,15 @@ dt{color:#ffe1a4}dd{margin:0}
 form button{border:1px solid #aee1ee77;width:100%;border-radius:28px;letter-spacing:.14em}
 </style>
 <canvas id="lake"></canvas><canvas id="air"></canvas>
-<main><header><small>II　 ──　 RADIANCE</small><h1>Aurora Orchestra</h1><p>オーロラオーケストラ</p></header>
+<main><header><small>III　 ──　 FJORD</small><h1>Aurora Orchestra</h1><p>オーロラオーケストラ</p></header>
 <footer><span>好きなところをタップして演奏</span></footer></main>
 <nav><button id="end" title="演奏を終える" aria-label="演奏を終える" hidden><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" stroke="currentColor" fill="none" stroke-width="1.7"/></svg></button>
 <button id="listen" hidden><svg width="20" height="20" viewBox="0 0 24 24"><path d="M6 4L20 12L6 20Z" fill="currentColor"/></svg>聴き返す</button><button id="look" aria-label="景色を見回す" aria-pressed="false" title="左右にドラッグして見回す"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="12" cy="12" r="9"/><path d="M16 7L13 14L8 17L11 10Z"/></svg></button><button id="how" aria-label="指揮のしかた" title="指揮のしかた">?</button><button aria-label="音声の切り替え" id="sound"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.4"><path d="M3 9H7L12 5V19L7 15H3Z"/><path id="wave" d="M15 8Q19 12 15 16M18 5Q25 12 18 19"/><path id="muted" d="M16 9L22 15M16 15L22 9"/></svg></button>
 <button aria-label="全画面表示" id="full"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" fill="none"><path d="M4 10V8H10M14 4H20V10M20 14V20H14M10 20H4V14"/></svg></button></nav>
 <dialog id="guide" aria-labelledby="guideTitle"><article><h2 id="guideTitle">指揮のしかた</h2>
-空でも湖でも、好きなところを一度押してみてください。指を離しても、弦とハープの響きが続きます。
-<dl><dt>ひと押し</dt><dd>ピアノと管弦楽が重なる一節</dd><dt>続けて押す</dt><dd>和音に合わせて旋律が加わる</dd><dt>上下</dt><dd>高い音と低い音を弾き分ける</dd><dt>左右</dt><dd>音の広がりと次の和音が変わる</dd><dt>円を描く</dt><dd>ハープが駆け上がる</dd></dl>
+最初のひと押しで空が開きます。弦が響いたら、画面の下の方を押して氷の下を覗いてみてください。
+<dl><dt>ひと押し</dt><dd>ピアノと管弦楽が重なる一節</dd><dt>続けて押す</dt><dd>和音に合わせて旋律が加わる</dd><dt>上下</dt><dd>下で深い低音、上で空に戻る</dd><dt>左右</dt><dd>音の広がりと次の和音が変わる</dd><dt>円を描く</dt><dd>ハープが駆け上がる</dd></dl>
 右上の□で演奏を終えると「聴き返す」が現れます。新しく演奏するかページを閉じるまで、直前の演奏を保持します。<br>
-方位磁針を押すと、左右のドラッグで湖を一周できます。<form method="dialog"><button>湖に戻る</button></form></article></dialog>
+方位磁針を押すと、左右に見回したり、上にスワイプして足元を覗けます。<form method="dialog"><button>氷上に戻る</button></form></article></dialog>
 
-<script src="vendor/alpine.js?v=8"></script><script src="world.js?v=8"></script><script src="atmosphere.js?v=8"></script><script src="scene.js?v=8"></script><script src="orchestra.js?v=8"></script><script src="game.js?v=8"></script></html>
+<script src="vendor/alpine.js?v=9"></script><script src="fjord.js?v=9"></script><script src="world.js?v=9"></script><script src="atmosphere.js?v=9"></script><script src="scene.js?v=9"></script><script src="orchestra.js?v=9"></script><script src="game.js?v=9"></script></html>
