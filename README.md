@@ -1,6 +1,6 @@
-# Aurora Orchestra · Fjord
+# Aurora Orchestra · Drift
 
-[演奏する](https://nishi10000.github.io/aurora-orchestra/v9/) ・ [前作 Radiance](https://nishi10000.github.io/aurora-orchestra/v8/)
+[演奏する](https://nishi10000.github.io/aurora-orchestra/v10/) ・ [前作 Fjord](https://nishi10000.github.io/aurora-orchestra/v9/)
 
 Play the northern lights with a gesture. Your movements shape the harmony, the pace and the light above a frozen fjord.
 
@@ -8,7 +8,7 @@ Play the northern lights with a gesture. Your movements shape the harmony, the p
 
 最初にタップかクリックで和音を鳴らします。そのまま好きな位置を押すと、間隔に合わせて和音や旋律が続きます。ドラッグとスワイプにも対応しています。スマホの初回のみ、指を離すと音が始まります。上下で音域、左右で次の和音と音の広がりが変わります。円を描くとハープの分散和音が鳴ります。静止すると余韻が残ります。Spaceでも音を出せます。
 
-最初の一音のあと、画面下の約3割を押すとチェロとホルンが低く響き、視線が氷の下へ移ります。クジラが通り過ぎると空に戻ります。途中でも画面上部を押すと空に戻れます。方位磁針を選ぶと上下左右に見回せます。
+画面下部ではチェロとホルンの低音が重なります。方位磁針を選ぶと上下左右に見回せます。
 
 □ または Escape で演奏を終え、「聴き返す」で直前の演奏を再現できます。再演では発音したイベントの音符、音色、強さ、時刻を使います。音を出さなかった軌跡は含みません。演奏の記録はこのページのメモリ内のみで保持し、次の演奏やページの再読み込みで消えます。マイクは使いません。
 
@@ -23,7 +23,7 @@ Play the northern lights with a gesture. Your movements shape the harmony, the p
 
 ## 再構築
 
-Python 3 で python3 build.py を実行すると、音とスクリプトを埋め込んだ Aurora-v9.html が生成されます。開発中は python3 -m http.server 8000 で localhost:8000 を開けます。音のファイルが必要なので、分割版 index.html は HTTP 経由で開いてください。
+Python 3 で python3 build.py を実行すると、音とスクリプトを埋め込んだ Aurora-v10.html が生成されます。開発中は python3 -m http.server 8000 で localhost:8000 を開けます。音のファイルが必要なので、分割版 index.html は HTTP 経由で開いてください。
 
 vendor/alpine.js を作り直すときのみ three@0.187.0 と esbuild を用意します。
 

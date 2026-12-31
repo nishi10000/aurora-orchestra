@@ -79,9 +79,6 @@ function compose(g,phrase){
    phrase.since=time
    phrase.turn++
  }
- const dive=y>.71 && !first && time>.65
- const encounter=dive && time-(phrase.whale??-20)>9.6
- if(encounter)phrase.whale=time
  const variant=phrase.index++%4
  const c=harmony[phrase.chord],notes=[]
  const add=(...params)=>notes.push(params)
@@ -95,11 +92,13 @@ function compose(g,phrase){
  // Initial hammer attack, with a soft upper octave.
  add('piano',c[melody],.70*touch,2.7,0,pan)
  add('harp',c[melody]+12,.16*touch,1.7,.022,-pan*.6)
- if(encounter){
-   add('cello',c[0]-12,.54,5.6,0,-.36)
-   add('horn',c[1]-12,.33,5.1,.44,.28)
-   add('cello',c[2],.31,4.2,.82,.38)
+ // Let the bass breathe between strokes without changing the viewpoint.
+ if(y>.7 && !first && time-(phrase.bass??-10)>1.45){
+   phrase.bass=time
+   add('cello',c[0]-12,.39,3.6,.012,pan*.52)
+   add('horn',c[1]-12,.22,3.1,.21,-pan*.6)
  }
+ if(y<.33 && !full && gap>.25)add('violin',c[7],.32,2.25,.02,pan)
  if(!tap&&Math.abs(g.wind)>.16)add('harp',c[lead],.48*touch,2.1,0,pan)
  if(!tap&&y<.36)add('ensemble',c[lead],.28*touch,2.8,.035,pan)
  if(full){
@@ -131,5 +130,5 @@ function compose(g,phrase){
  }else if(gap>.19){
    add('harp',c[lead+1],.27*touch,1.5,.138,-pan)
  }
- return {...g,dive,encounter,notes,chord:phrase.chord,full,variant,hue}
+ return {...g,notes,chord:phrase.chord,full,variant,hue}
 }

@@ -80,15 +80,18 @@ function makeScene(canvas,lite){
      vec4 hit=waves[i];
      float life=hit.x;
      float dx=side-hit.y;
-     float centre=life-.085-abs(dx)*1.45-.15*k;
+     float centre=life-abs(dx)*1.24-.12*k;
      float strength=hit.w*exp(-max(0.,centre)*1.18)*smoothstep(-.21,.24,centre);
-     radiance+=strength*vec3(1.,hit.z,cos(8.*dx-3.*life));
+     // Local response precedes the widening wave along the curtain.
+     float width=.078+.145*min(life,1.);
+     float bloom=hit.w*exp(-dx*dx/(width*width)-life*2.9)*smoothstep(-.035,.055,life);
+     radiance+=(strength+.94*bloom)*vec3(1.,hit.z,cos(8.*dx-3.*life));
    }
    radiance/=1.+.58*radiance.x;
    float open=smoothstep(-.18,1.37,age);
    float height=(1.+.032*sin(7.*u+.12*t+k))*mix(.39,1.,open)
      +h*mix(.13,1.,smoothstep(-.14,1.72,age));
-   height+=.26*radiance.x+.19*radiance.z+.17*cue.z*smoothstep(.0,1.6,age);
+   height+=.31*radiance.x+.21*radiance.z+.17*cue.z*smoothstep(.0,1.6,age);
    gl_Position=vec4(2.*eye.x/view.x,2.*height-.28*z,z*.95-.5,z);
    gl_Position.y=(gl_Position.y+gl_Position.w)/1.22-gl_Position.w;
    uv=vec3(u,h,k);
@@ -107,6 +110,7 @@ function makeScene(canvas,lite){
  void main(){
    float u=uv.x,h=uv.y,k=uv.z,t=a.x;
    float flow=u+(k<.5?.013:-.009)*t+.021*sin(8.*u+.11*t)+.39*k+.023*sin(.28*t+3.*u);
+   flow+=.011*radiance.z;
    float s=(flow+.006*sin(25.*flow-.22*t))*.15915494;
    float arc=noise(s-.0013*t,11.);
    float cluster=noise(s+.00052*t,53.);
@@ -129,7 +133,7 @@ function makeScene(canvas,lite){
    oxygen=mix(oxygen,vec3(.11,.69,.97),smoothstep(.14,.86,hue)*.87);
    vec3 red=mix(vec3(.92,.29,.43),vec3(.49,.27,.97),hue);
    red+=vec3(.16,.055,.09)*radiance.x;
-   activity*=1.+.46*radiance.x;
+   activity*=1.+.62*radiance.x;
    vec3 tint=mix(oxygen,red,smoothstep(.28,1.01,v+.23*cluster+.11*radiance.x));
    vec3 c=tint*rays*threads+mix(vec3(.38,.60,.36),vec3(.39,.68,.82),hue)*veil*.50;
    c+=vec3(.26,.082,.20)*exp(-abs(v+.015)*24.)*cluster;
@@ -234,6 +238,10 @@ function makeScene(canvas,lite){
        vec4 animal=texture(deep,vec2(uv.x,1.-uv.y)+.00067*sin(q*54.));
        float visible=smoothstep(.1,1.8,dive.y)*(1.-smoothstep(10.,14.,dive.y));
        abyss+=animal.rgb*visible;
+       // A faint shadow at grazing angles can be missed entirely.
+       vec2 trail=vec2((uv.x-.5)*view.x+.27*(dive.y-5.),uv.y-.98);
+       trail.y-=.22*trail.x;
+       c*=1.-.23*visible*exp(-4.*trail.x*trail.x-102.*trail.y*trail.y);
      }
      vec2 reflected=vec2(.5+.32*sin(q.x*.65),.27+.17*sin(q.y*.91+q.x*.4));
      vec3 sheen=sampleLight(reflected,2.)*.28+sampleLight(reflected,5.)*.15;

@@ -22,7 +22,10 @@ function queueReplay(){
    if(event.time>=now-.09)orchestra.play(event,origin)
  }
 }
-let pitch=0,pass=-30,until=-1,dragY=0,manual=0
+let pitch=0,dragY=0,manual=0
+// Wildlife has its own clock, independent of notes, restarts and replays.
+const interval=()=>95+Math.random()*165
+let nextPass=performance.now()/1000+interval()
 let down=false,exploring=false,yaw=0,dragX=null,pending=null
 let x=.72,y=.805,tx=x,ty=y,lastMove=-10,energy=0,lift=0,wind=0
 const smooth=(lo,hi,t)=>{const u=clamp((t-lo)/(hi-lo));return u*u*(3-2*u)}
@@ -37,9 +40,6 @@ function controls(){
  $('footer span').textContent=tape.length?'タップで新しく演奏':'好きなところをタップして演奏'
 }
 function apply(event){
- if(event.encounter)pass=event.time
- if(event.dive)until=pass+8.9
- else if(event.y<.42)until=-1
  tx=event.x;ty=event.y
  lastMove=event.time
  if(event.full||event.tap||event.circle||!accents.length||event.time-accents[0].time>.38){
@@ -71,7 +71,7 @@ async function start(nx,ny,replay=false,force=.62){
    orchestra.volume.gain.value=muted?0:1
    ready=true;mode=replay?'replay':'live'
    accents.length=0;response=breeze=exposure=updraft=hue=palette=0;cursor=elapsed=energy=wind=lift=0;lastMove=-10;previous=null;path.length=0
-   pitch=manual=0;pass=-30;until=-1
+   pitch=manual=0
    x=.72;y=.805;tx=x;ty=y;exploring=false
    origin=ac.currentTime+.018
    if(replay){
@@ -91,7 +91,7 @@ function finish(){
  if(mode==='idle')return
  clearInterval(timer)
  orchestra.silence()
- pitch=manual=0;until=-1;pass=-30
+ pitch=manual=0
  mode='idle';down=false;pending=null;previous=null;exploring=false
  body.classList.remove('quiet')
  controls()
@@ -168,7 +168,7 @@ addEventListener('pointermove',e=>{
  motion(clamp(e.clientX/W),clamp(e.clientY/H))
 })
 addEventListener('keydown',e=>{
- if(guide.open||e.repeat||exploring)return
+ if(guide.open||e.repeat)return
  if(e.code==='Escape')finish()
  if(e.code!=='Space'||e.target!==body)return
  e.preventDefault()
@@ -213,7 +213,7 @@ function draw(now){
  if(active)elapsed=Math.max(0,ac.currentTime-origin)
  if(mode==='replay'){
    while(cursor<tape.length&&tape[cursor].time<=elapsed)apply(tape[cursor++])
-   if(elapsed>tape.at(-1).time+5.5&&elapsed>until+1.3)finish()
+   if(elapsed>tape.at(-1).time+5.5)finish()
  }
  const ease=rate=>1-Math.exp(-dt*rate)
  energy*=Math.exp(-dt*.53);lift*=Math.exp(-dt*1.05);wind*=Math.exp(-dt*.95)
@@ -233,13 +233,14 @@ function draw(now){
  x+=((mode==='idle'?.72:rest?.78:tx)-x)*follow
  y+=((mode==='idle'?.805:rest?1.09:ty)-y)*follow
  const age=active?elapsed:-4
- const passage=elapsed-pass
- const target=exploring?manual:active&&elapsed<until?1.39*smooth(.19,1.84,passage):0
- pitch+=(target-pitch)*ease(2.95)
- const tilt=(1-smooth(0,.6,pitch))*(.82*smooth(.12,3.7,age)*(1-smooth(4,8.5,age))+.16*response)
+ const seconds=now/1000
+ if(seconds>=nextPass+14)nextPass=seconds+interval()
+ const passage=seconds-nextPass
+ pitch+=((exploring?manual:0)-pitch)*ease(6)
+ const tilt=(1-smooth(0,.6,pitch))*.82*smooth(.12,3.7,age)*(1-smooth(4,8.5,age))
  const opening=smooth(0,.3,age)*(1-smooth(.55,3.55,age))
- exposure+=((active?.62+.79*response+.20*updraft:0)-exposure)*ease(2.5)
- const power=active?exposure+.51*opening:0
+ exposure+=((active?.68+.57*response+.20*updraft:0)-exposure)*ease(2.5)
+ const power=active?exposure+.69*opening:0
  if(scene)scene(elapsed,power,response,0,updraft,breeze,.5,yaw,x,y,exploring||y>1.02,age,1-response,tilt,waves,hue,pitch,passage)
  ctx.clearRect(0,0,W,H)
  if(active&&!exploring&&pitch<.09)nightSky()
